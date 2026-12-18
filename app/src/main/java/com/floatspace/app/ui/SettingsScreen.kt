@@ -81,11 +81,11 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Ukuran jendela awal", sizeNames[prefs.windowSize].replaceFirstChar { it.uppercase() }) {
-                prefs.setWindowSize((prefs.windowSize + 1) % 3)
+                prefs.updateWindowSize((prefs.windowSize + 1) % 3)
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF3A8FD9), Icons.Rounded.Opacity, "Transparansi", listOf("Pekat", "Sedang", "Bening")[prefs.glass]) {
-                prefs.setGlass((prefs.glass + 1) % 3)
+                prefs.updateGlass((prefs.glass + 1) % 3)
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF5B6270), Icons.Rounded.Language, "Bahasa", "Indonesia", chevron = false) {}

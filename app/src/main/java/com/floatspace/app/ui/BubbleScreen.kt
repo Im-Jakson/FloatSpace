@@ -56,7 +56,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
                         Toast.makeText(context, "Aktifkan izin tampil di atas aplikasi lain dulu.", Toast.LENGTH_LONG).show()
                         onGoSetup()
                     } else {
-                        prefs.setBubblesOn(on)
+                        prefs.updateBubblesOn(on)
                         if (on) BubbleService.start(context) else BubbleService.stop(context)
                     }
                 }
@@ -69,8 +69,8 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         GlassCard {
             SectionLabel("Bentuk")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShapeOption("Bulat", true, prefs.bubbleShape == "circle", Modifier.weight(1f)) { prefs.setBubbleShape("circle"); refresh() }
-                ShapeOption("Kotak", false, prefs.bubbleShape == "square", Modifier.weight(1f)) { prefs.setBubbleShape("square"); refresh() }
+                ShapeOption("Bulat", true, prefs.bubbleShape == "circle", Modifier.weight(1f)) { prefs.updateBubbleShape("circle"); refresh() }
+                ShapeOption("Kotak", false, prefs.bubbleShape == "square", Modifier.weight(1f)) { prefs.updateBubbleShape("square"); refresh() }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -79,7 +79,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
                 Text("Ukuran bubble", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
                 Text(sizes[prefs.bubbleSize], color = Muted, fontSize = 14.sp)
             }
-            ChoiceSlider(prefs.bubbleSize, sizes) { prefs.setBubbleSize(it); refresh() }
+            ChoiceSlider(prefs.bubbleSize, sizes) { prefs.updateBubbleSize(it); refresh() }
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
@@ -88,7 +88,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
                     Text("Menempel ke tepi layar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Text("Bubble menepi otomatis setelah digeser", fontSize = 13.sp, color = Muted)
                 }
-                BubbleSwitch(prefs.snapToEdge) { prefs.setSnapToEdge(it); refresh() }
+                BubbleSwitch(prefs.snapToEdge) { prefs.updateSnapToEdge(it); refresh() }
             }
         }
         Text(

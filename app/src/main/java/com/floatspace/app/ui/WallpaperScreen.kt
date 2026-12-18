@@ -138,7 +138,7 @@ fun WallpaperScreen(prefs: Prefs, onBack: () -> Unit, onPickGallery: () -> Unit)
                 Text("Transparansi kartu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
                 Text(listOf("Pekat", "Sedang", "Bening")[prefs.glass], color = Muted, fontSize = 14.sp)
             }
-            ChoiceSlider(prefs.glass, listOf("Pekat", "Sedang", "Bening")) { prefs.setGlass(it) }
+            ChoiceSlider(prefs.glass, listOf("Pekat", "Sedang", "Bening")) { prefs.updateGlass(it) }
         }
     }
 }

@@ -58,12 +58,12 @@ class Prefs(context: Context) {
         e.apply()
     }
 
-    fun setGlass(v: Int) { glass = v; sp.edit().putInt(KEY_GLASS, v).apply() }
-    fun setBubbleShape(v: String) { bubbleShape = v; sp.edit().putString(KEY_SHAPE, v).apply() }
-    fun setBubbleSize(v: Int) { bubbleSize = v; sp.edit().putInt(KEY_SIZE, v).apply() }
-    fun setSnapToEdge(v: Boolean) { snapToEdge = v; sp.edit().putBoolean(KEY_SNAP, v).apply() }
-    fun setBubblesOn(v: Boolean) { bubblesOn = v; sp.edit().putBoolean(KEY_BUBBLES, v).apply() }
-    fun setWindowSize(v: Int) { windowSize = v; sp.edit().putInt(KEY_WINDOW, v).apply() }
+    fun updateGlass(v: Int) { glass = v; sp.edit().putInt(KEY_GLASS, v).apply() }
+    fun updateBubbleShape(v: String) { bubbleShape = v; sp.edit().putString(KEY_SHAPE, v).apply() }
+    fun updateBubbleSize(v: Int) { bubbleSize = v; sp.edit().putInt(KEY_SIZE, v).apply() }
+    fun updateSnapToEdge(v: Boolean) { snapToEdge = v; sp.edit().putBoolean(KEY_SNAP, v).apply() }
+    fun updateBubblesOn(v: Boolean) { bubblesOn = v; sp.edit().putBoolean(KEY_BUBBLES, v).apply() }
+    fun updateWindowSize(v: Int) { windowSize = v; sp.edit().putInt(KEY_WINDOW, v).apply() }
 
     private companion object {
         const val NAME = "floatspace_preferences"

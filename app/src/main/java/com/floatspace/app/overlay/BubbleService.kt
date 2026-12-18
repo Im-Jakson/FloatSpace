@@ -50,7 +50,7 @@ class BubbleService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            Prefs(this).setBubblesOn(false)
+            Prefs(this).updateBubblesOn(false)
             stopSelf()
             return START_NOT_STICKY
         }
