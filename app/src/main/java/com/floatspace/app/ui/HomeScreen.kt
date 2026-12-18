@@ -38,12 +38,13 @@ fun HomeScreen(
     val byPkg = remember(apps) { apps.associateBy { it.packageName } }
     val recent = prefs.recents.mapNotNull { byPkg[it] }.take(4)
     val favs = prefs.favorites.mapNotNull { byPkg[it] }.take(4)
-    val ready = diag.overlay && diag.freeform
-    val badge = when { !diag.overlay -> "Atur"; !diag.freeform -> "Cek"; else -> "Siap" }
+    val ready = diag.overlay && diag.freeform && diag.shizukuGranted
+    val badge = when { !diag.overlay -> "Atur"; !diag.shizukuGranted -> "Atur"; !diag.freeform -> "Cek"; else -> "Siap" }
     val detail = when {
         !diag.overlay -> "Izin tampil di atas aplikasi belum aktif"
+        !diag.shizukuGranted -> "Shizuku belum aktif atau belum diberi izin"
         !diag.freeform -> "Mode jendela bebas belum aktif di HP ini"
-        else -> "Izin dan mode jendela bebas sudah aktif"
+        else -> "Izin, Shizuku, dan mode jendela bebas sudah aktif"
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()

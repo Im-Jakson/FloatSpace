@@ -17,6 +17,9 @@ data class Diagnostics(
     val displayCount: Int,
     val androidVersion: String,
     val device: String,
+    val shizukuInstalled: Boolean = false,
+    val shizukuRunning: Boolean = false,
+    val shizukuGranted: Boolean = false,
 )
 
 fun readDiagnostics(context: Context): Diagnostics {
@@ -37,5 +40,8 @@ fun readDiagnostics(context: Context): Diagnostics {
         displayCount = dm?.displays?.size ?: 1,
         androidVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
         device = "${Build.MANUFACTURER} ${Build.MODEL}",
+        shizukuInstalled = Shizu.installed(context),
+        shizukuRunning = Shizu.running(),
+        shizukuGranted = Shizu.granted(),
     )
 }

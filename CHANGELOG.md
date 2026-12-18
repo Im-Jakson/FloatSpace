@@ -1,5 +1,16 @@
 # Catatan perubahan
 
+## 0.4.0-beta.1
+- Jendela mengambang sungguhan lewat Shizuku: aplikasi dibuka dalam mode freeform, posisi dan ukuran diatur FloatSpace.
+- Sidebar di tepi layar (kiri atau kanan) berisi aplikasi pilihan. Ketuk aplikasi untuk membuka jendela mengambang.
+- Bar jendela: geser, minimalkan, dan tutup. Pegangan di pojok kanan bawah untuk mengubah ukuran.
+- Bubble kini muncul saat jendela diminimalkan. Ketuk untuk membuka lagi, seret ke tombol × untuk menutup aplikasinya.
+- Setup: status baterai bisa ditandai manual (untuk realme/Oppo), langkah Shizuku, dan log untuk melaporkan masalah.
+- Wallpaper: pilihan wallpaper HP dihapus; pilih dari galeri kini langsung membuka galeri.
+- Tentang: tautan GitHub dan Saweria.
+- APK memakai tanda tangan tetap, jadi update tidak perlu hapus aplikasi lama (satu kali hapus dari 0.3.0).
+- Workflow tidak membuat rilis otomatis lagi. APK ada di Actions; rilis dibuat manual.
+
 ## 0.3.0-beta.1
 - Desain baru: Menu Utama, Aplikasi, dan Setelan dengan gaya transparan.
 - Setelan berisi Wallpaper, Setup, Bubble, ukuran jendela awal, transparansi, bahasa, dan Tentang.

@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
+import com.floatspace.app.data.FloatLog
+import com.floatspace.app.data.Prefs
+import com.floatspace.app.data.Shizu
 
 private fun open(context: Context, vararg intents: Intent) {
     for (i in intents) {
@@ -46,8 +49,9 @@ private fun open(context: Context, vararg intents: Intent) {
 private fun pkgUri(context: Context) = Uri.parse("package:${context.packageName}")
 
 @Composable
-fun SetupScreen(diag: Diagnostics, onBack: () -> Unit, onRefresh: () -> Unit) {
+fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val batteryOk = diag.battery || prefs.batteryManual
     val notifSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) open(context, notifSettings)
@@ -81,13 +85,49 @@ fun SetupScreen(diag: Diagnostics, onBack: () -> Unit, onRefresh: () -> Unit) {
             else open(context, notifSettings)
         }
         StepCard(
-            3, "Jangan dibatasi baterai", diag.battery,
-            listOf("Pengaturan, lalu Aplikasi, lalu **FloatSpace**.", "Ketuk **Baterai**.", "Pilih **Tidak dibatasi**."),
-            note = "Supaya bubble tidak ditutup sistem saat RAM penuh.",
-            button = "Buka info aplikasi",
-        ) { open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri(context))) }
+            3, "Jangan dibatasi baterai", batteryOk,
+            listOf(
+                "Ketuk tombol di bawah lalu pilih **Izinkan** pada dialog sistem.",
+                "Atau buka **Pengaturan**, **Aplikasi**, **FloatSpace**, **Penggunaan baterai**, lalu nyalakan **Izinkan aktivitas latar belakang**.",
+                "Kalau sudah kamu atur lewat menu HP, ketuk **Sudah kuatur manual**.",
+            ),
+            note = "Supaya sidebar dan bubble tidak ditutup sistem. Beberapa HP (realme, Oppo) punya pengaturan baterai sendiri yang tidak terbaca aplikasi, jadi ada tombol manual.",
+            button = "Izinkan lewat dialog sistem",
+            secondButton = if (prefs.batteryManual) "Batalkan tanda manual" else "Sudah kuatur manual",
+            onSecond = { prefs.updateBatteryManual(!prefs.batteryManual); onRefresh() },
+        ) {
+            open(
+                context,
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri(context)),
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri(context)),
+            )
+        }
         StepCard(
-            4, "Mode jendela bebas", diag.freeform,
+            4, "Aktifkan Shizuku", diag.shizukuGranted,
+            listOf(
+                "Pasang aplikasi **Shizuku** (Play Store atau github.com/RikkaApps/Shizuku).",
+                "Buka Shizuku lalu pilih **Mulai lewat debugging nirkabel** dan ikuti petunjuknya. Ulangi tiap HP restart.",
+                "Kembali ke sini dan ketuk **Beri izin Shizuku**.",
+            ),
+            note = "Dipakai untuk membuka jendela mengambang sungguhan dan mengatur posisi serta ukurannya. Mi-Freeform juga memakai Shizuku. Status: " +
+                (if (!diag.shizukuInstalled) "belum terpasang" else if (!diag.shizukuRunning) "terpasang, belum dijalankan" else if (!diag.shizukuGranted) "jalan, belum diberi izin" else "siap"),
+            button = if (!diag.shizukuInstalled) "Buka halaman Shizuku" else if (!diag.shizukuRunning) "Buka Shizuku" else "Beri izin Shizuku",
+        ) {
+            when {
+                !diag.shizukuInstalled -> open(
+                    context,
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")),
+                )
+                !diag.shizukuRunning -> {
+                    val launch = context.packageManager.getLaunchIntentForPackage(Shizu.PACKAGE)
+                    if (launch != null) open(context, launch)
+                }
+                else -> Shizu.requestPermission()
+            }
+        }
+        StepCard(
+            5, "Mode jendela bebas", diag.freeform,
             listOf(
                 "Buka **Pengaturan**, lalu **Tentang ponsel**, lalu **Versi**.",
                 "Ketuk **Nomor build** 7 kali sampai muncul pesan mode pengembang aktif.",
@@ -107,13 +147,14 @@ fun SetupScreen(diag: Diagnostics, onBack: () -> Unit, onRefresh: () -> Unit) {
         }
         GlassCard(Modifier.padding(top = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                NumberDot(5)
+                NumberDot(6)
                 Text("Cek perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(start = 10.dp))
             }
             Spacer(Modifier.height(8.dp))
             DiagRow("Izin tampil di atas aplikasi", if (diag.overlay) "Aktif" else "Belum", diag.overlay)
             DiagRow("Notifikasi", if (diag.notifications) "Aktif" else "Belum", diag.notifications)
-            DiagRow("Baterai tidak dibatasi", if (diag.battery) "Ya" else "Belum", diag.battery)
+            DiagRow("Baterai tidak dibatasi", if (diag.battery) "Ya" else if (prefs.batteryManual) "Ditandai manual" else "Belum", batteryOk)
+            DiagRow("Shizuku", if (diag.shizukuGranted) "Siap" else if (diag.shizukuRunning) "Belum diberi izin" else if (diag.shizukuInstalled) "Belum dijalankan" else "Belum terpasang", diag.shizukuGranted)
             DiagRow("Jendela mode bebas", if (diag.freeform) "Tersedia" else "Belum terdeteksi", diag.freeform)
             DiagRow("Aktivitas di display sekunder", if (diag.secondaryDisplay) "Tersedia" else "Tidak ada", diag.secondaryDisplay)
             DiagRow("Jumlah display", diag.displayCount.toString(), true)
@@ -124,6 +165,29 @@ fun SetupScreen(diag: Diagnostics, onBack: () -> Unit, onRefresh: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.16f), contentColor = Color.White),
             ) { Text("Periksa ulang", fontWeight = FontWeight.SemiBold) }
+        }
+        GlassCard(Modifier.padding(top = 14.dp)) {
+            SectionLabel("Log jendela mengambang")
+            val log = FloatLog.dump()
+            Text(
+                if (log.isBlank()) "Belum ada. Buka aplikasi dari sidebar atau tab Aplikasi, lalu ketuk Periksa ulang." else log,
+                fontSize = 11.sp, lineHeight = 15.sp, color = Muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Log FloatSpace", FloatLog.dump()))
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.16f), contentColor = Color.White),
+                ) { Text("Salin log") }
+                Button(
+                    onClick = { FloatLog.clear(); onRefresh() },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.16f), contentColor = Color.White),
+                ) { Text("Hapus log") }
+            }
         }
     }
 }
@@ -143,6 +207,8 @@ private fun StepCard(
     steps: List<String>,
     note: String? = null,
     button: String,
+    secondButton: String? = null,
+    onSecond: () -> Unit = {},
     onButton: () -> Unit,
 ) {
     GlassCard(Modifier.padding(top = 14.dp)) {
@@ -169,6 +235,13 @@ private fun StepCard(
                 contentColor = if (done) Color.White else Color(0xFF06182E),
             ),
         ) { Text(button, fontWeight = FontWeight.SemiBold) }
+        if (secondButton != null) {
+            Button(
+                onClick = onSecond,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.16f), contentColor = Color.White),
+            ) { Text(secondButton, fontWeight = FontWeight.SemiBold) }
+        }
     }
 }
 

@@ -18,7 +18,7 @@ class Prefs(context: Context) {
         addAll((sp.getString(KEY_RECENT, "") ?: "").split("|").filter { it.isNotBlank() })
     }
 
-    var wallpaper by mutableStateOf(sp.getString(KEY_WALL, "black") ?: "black")
+    var wallpaper by mutableStateOf((sp.getString(KEY_WALL, "black") ?: "black").let { if (it == "phone") "black" else it })
         private set
     var wallpaperUri by mutableStateOf<String?>(sp.getString(KEY_WALL_URI, null))
         private set
@@ -34,6 +34,25 @@ class Prefs(context: Context) {
         private set
     var windowSize by mutableIntStateOf(sp.getInt(KEY_WINDOW, 1))
         private set
+
+    val sidebarApps = mutableStateListOf<String>().apply {
+        addAll((sp.getString(KEY_SIDEBAR_APPS, "") ?: "").split("|").filter { it.isNotBlank() })
+    }
+    var sidebarOn by mutableStateOf(sp.getBoolean(KEY_SIDEBAR_ON, false))
+        private set
+    var sidebarSide by mutableStateOf(sp.getString(KEY_SIDEBAR_SIDE, "left") ?: "left")
+        private set
+    var batteryManual by mutableStateOf(sp.getBoolean(KEY_BATT_MANUAL, false))
+        private set
+
+    fun toggleSidebarApp(pkg: String) {
+        if (pkg in sidebarApps) sidebarApps.remove(pkg) else sidebarApps.add(pkg)
+        sp.edit().putString(KEY_SIDEBAR_APPS, sidebarApps.joinToString("|")).apply()
+    }
+
+    fun updateSidebarOn(v: Boolean) { sidebarOn = v; sp.edit().putBoolean(KEY_SIDEBAR_ON, v).apply() }
+    fun updateSidebarSide(v: String) { sidebarSide = v; sp.edit().putString(KEY_SIDEBAR_SIDE, v).apply() }
+    fun updateBatteryManual(v: Boolean) { batteryManual = v; sp.edit().putBoolean(KEY_BATT_MANUAL, v).apply() }
 
     fun toggleFavorite(pkg: String) {
         if (pkg in favorites) favorites.remove(pkg) else favorites.add(pkg)
@@ -65,17 +84,21 @@ class Prefs(context: Context) {
     fun updateBubblesOn(v: Boolean) { bubblesOn = v; sp.edit().putBoolean(KEY_BUBBLES, v).apply() }
     fun updateWindowSize(v: Int) { windowSize = v; sp.edit().putInt(KEY_WINDOW, v).apply() }
 
-    private companion object {
+    companion object {
         const val NAME = "floatspace_preferences"
-        const val KEY_FAV = "favorite_packages"
-        const val KEY_RECENT = "recent_packages"
-        const val KEY_WALL = "wallpaper"
-        const val KEY_WALL_URI = "wallpaper_uri"
-        const val KEY_GLASS = "glass"
-        const val KEY_SHAPE = "bubble_shape"
-        const val KEY_SIZE = "bubble_size"
-        const val KEY_SNAP = "bubble_snap"
-        const val KEY_BUBBLES = "bubbles_on"
-        const val KEY_WINDOW = "window_size"
+        private const val KEY_FAV = "favorite_packages"
+        private const val KEY_RECENT = "recent_packages"
+        private const val KEY_WALL = "wallpaper"
+        private const val KEY_WALL_URI = "wallpaper_uri"
+        private const val KEY_GLASS = "glass"
+        private const val KEY_SHAPE = "bubble_shape"
+        private const val KEY_SIZE = "bubble_size"
+        private const val KEY_SNAP = "bubble_snap"
+        private const val KEY_BUBBLES = "bubbles_on"
+        private const val KEY_WINDOW = "window_size"
+        private const val KEY_SIDEBAR_APPS = "sidebar_apps"
+        private const val KEY_SIDEBAR_ON = "sidebar_on"
+        private const val KEY_SIDEBAR_SIDE = "sidebar_side"
+        private const val KEY_BATT_MANUAL = "battery_manual"
     }
 }
