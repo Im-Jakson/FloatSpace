@@ -1,0 +1,98 @@
+package com.floatspace.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.floatspace.app.data.Diagnostics
+import com.floatspace.app.data.LaunchableApp
+import com.floatspace.app.data.Prefs
+
+@Composable
+fun HomeScreen(
+    prefs: Prefs,
+    apps: List<LaunchableApp>,
+    diag: Diagnostics,
+    onGoSetup: () -> Unit,
+    onLaunch: (LaunchableApp) -> Unit,
+) {
+    val byPkg = remember(apps) { apps.associateBy { it.packageName } }
+    val recent = prefs.recents.mapNotNull { byPkg[it] }.take(4)
+    val favs = prefs.favorites.mapNotNull { byPkg[it] }.take(4)
+    val ready = diag.overlay && diag.freeform
+    val badge = when { !diag.overlay -> "Atur"; !diag.freeform -> "Cek"; else -> "Siap" }
+    val detail = when {
+        !diag.overlay -> "Izin tampil di atas aplikasi belum aktif"
+        !diag.freeform -> "Mode jendela bebas belum aktif di HP ini"
+        else -> "Izin dan mode jendela bebas sudah aktif"
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 110.dp),
+    ) {
+        ScreenTitle("FloatSpace")
+        GlassCard {
+            Text(
+                "Buka aplikasi favoritmu dalam jendela mengambang. Balas chat sambil lihat peta, atau nonton video sambil cek pesan, tanpa pindah-pindah layar.",
+                color = Muted, fontSize = 15.sp, lineHeight = 22.sp,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        GlassCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Jendela mengambang", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(detail, fontSize = 14.sp, color = Muted)
+                }
+                Badge(badge, ready)
+            }
+            if (!ready) {
+                Button(
+                    onClick = onGoSetup,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF06182E)),
+                ) { Text("Buka Setup", fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        GlassCard {
+            SectionLabel("Terakhir dipakai")
+            AppRow(recent, "Belum ada. Buka aplikasi dari tab Aplikasi untuk memulai.", onLaunch)
+        }
+        Spacer(Modifier.height(14.dp))
+        GlassCard {
+            SectionLabel("Favorit")
+            AppRow(favs, "Belum ada. Ketuk bintang di tab Aplikasi.", onLaunch)
+        }
+    }
+}
+
+@Composable
+private fun AppRow(list: List<LaunchableApp>, empty: String, onLaunch: (LaunchableApp) -> Unit) {
+    if (list.isEmpty()) {
+        Text(empty, color = Muted, fontSize = 14.sp)
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            list.forEach { AppChip(it) { onLaunch(it) } }
+        }
+    }
+}
