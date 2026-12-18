@@ -1,0 +1,235 @@
+name: Android build
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Siapkan branch beta/0.3.0 dari zip di repo (sekali saja)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: beta/0.3.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Ekstrak zip dan lengkapi file proyek
+        run: |
+          set -euo pipefail
+          ZIP=$(ls FloatSpace-beta-*-files.zip 2>/dev/null | head -n1 || true)
+          if [ -z "$ZIP" ]; then
+            echo "::error::Zip FloatSpace-beta-*-files.zip tidak ada di root repo."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+
+          # 1) Isi zip. Folder workflow dilewati: token workflow tidak boleh mengubahnya.
+          unzip -oq "$ZIP" -x '.github/workflows/*' '__MACOSX/*'
+          git add -A
+          git diff --cached --quiet || git commit -m "Tambah berkas proyek beta 0.3.0 dari zip" -m "Created by: Jakson & Claude"
+
+          # 2) Berkas proyek yang hilang
+          mkdir -p app/src/main/res/mipmap-anydpi-v26 app/src/main/res/drawable
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "FloatSpace"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.10.1" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+          cat > app/src/main/res/drawable/ic_launcher_background.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#0E1014"
+                  android:pathData="M0,0h108v108h-108z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#388EC1FF"
+                  android:strokeColor="#8EC1FF"
+                  android:strokeWidth="2"
+                  android:pathData="M36,32 H66 A6,6 0 0 1 72,38 V58 A6,6 0 0 1 66,64 H36 A6,6 0 0 1 30,58 V38 A6,6 0 0 1 36,32 Z" />
+              <path
+                  android:fillColor="#1C2430"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="2.5"
+                  android:pathData="M48,46 H72 A6,6 0 0 1 78,52 V70 A6,6 0 0 1 72,76 H48 A6,6 0 0 1 42,70 V52 A6,6 0 0 1 48,46 Z" />
+              <path
+                  android:strokeColor="#8EC1FF"
+                  android:strokeWidth="2"
+                  android:pathData="M42,55 H78" />
+              <path
+                  android:fillColor="#8EC1FF"
+                  android:strokeColor="#0E1014"
+                  android:strokeWidth="2"
+                  android:pathData="M64,38 A6,6 0 1 1 76,38 A6,6 0 1 1 64,38 Z" />
+          </vector>
+          EOF
+
+          git add -A
+          git diff --cached --quiet || git commit -m "Lengkapi file proyek: settings, build root, gradle.properties, ikon" -m "Created by: Jakson & Claude"
+
+          # 3) Dorong branch
+          git push --force origin "$BRANCH"
+
+          # 4) Buka PR (butuh Settings > Actions > General > izinkan Actions membuat PR)
+          if gh pr view "$BRANCH" >/dev/null 2>&1; then
+            echo "PR sudah ada, dilewati."
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "Beta 0.3.0: desain baru, Setelan, bubble, dan rapikan repo" \
+              --body-file PR_DESCRIPTION.md \
+              || echo "::warning::Gagal membuat PR otomatis. Buka manual: https://github.com/$GH_REPO/compare/main...$BRANCH"
+          fi
+
+          # 5) Picu build di branch (push dari token tidak memicu build sendiri)
+          gh workflow run android.yml --ref "$BRANCH" \
+            || echo "::warning::Gagal memicu build. Jalankan manual: Actions > Android build > Run workflow > pilih branch $BRANCH."
+          {
+            echo "Branch **$BRANCH** sudah didorong."
+            echo "Build dipicu otomatis. Lihat tab Actions."
+          } >> "$GITHUB_STEP_SUMMARY"
+  build:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.prepare) }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cek berkas proyek
+        id: check
+        run: |
+          if [ -f app/build.gradle.kts ] && [ -f settings.gradle.kts ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Berkas proyek belum ada. Jalankan workflow ini dengan input prepare."
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          gradle-version: '8.13'
+      - name: Build debug APK
+        if: steps.check.outputs.ok == 'true'
+        run: gradle assembleDebug --stacktrace
+      - name: Rename APK
+        id: apk
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/FloatSpace-${VERSION}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          name: FloatSpace-apk
+          path: dist/*.apk
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FloatSpace-apk
+          path: dist
+      - name: Publish pre-release
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          TAG="v${VERSION}"
+          APK="dist/FloatSpace-${VERSION}.apk"
+          cat > notes.md <<NOTES
+          FloatSpace ${VERSION} (beta uji coba)
+
+          Versi uji coba untuk mengecek apakah mode jendela bebas jalan di berbagai HP. Belum untuk rilis umum.
+
+          Cara pasang: unduh APK di bawah, izinkan pemasangan dari sumber ini, lalu buka aplikasinya. Kalau sudah pernah memasang beta sebelumnya, hapus dulu karena tanda tangan APK beta bisa berbeda tiap build.
+
+          Setelah dibuka, ikuti langkah di Setelan lalu Setup, kemudian coba buka beberapa aplikasi dari tab Aplikasi. Laporkan hasilnya lewat Issue (pilih Laporan beta) dan sebutkan merek, tipe HP, dan versi Android.
+
+          Created by: Jakson & Claude
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --notes-file notes.md --prerelease
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "FloatSpace ${VERSION}" --notes-file notes.md --prerelease
+          fi
