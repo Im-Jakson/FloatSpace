@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_description">Menjaga sidebar FloatSpace tetap hidup dan muncul lagi saat berpindah aplikasi atau game. FloatSpace tidak membaca isi layar dan tidak mengumpulkan data.</string>
+</resources>

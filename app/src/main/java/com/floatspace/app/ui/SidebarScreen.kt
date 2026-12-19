@@ -81,8 +81,7 @@ fun SidebarScreen(prefs: Prefs, apps: List<LaunchableApp>, diag: Diagnostics, on
                 colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
             )
             Text("Makin kecil makin bening.", fontSize = 12.sp, color = Muted)
-            SectionLabel("Aplikasi di sidebar (" + prefs.sidebarApps.size + ")")
-            AppRow(sideApps, "Belum ada. Ketuk bintang pada aplikasi di tab Aplikasi.", onLaunch)
+            Text("Aplikasi sidebar dipilih dan ditampilkan di Menu Utama.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }

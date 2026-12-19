@@ -129,6 +129,7 @@ class FloatService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_OPEN -> intent?.getStringExtra(EXTRA_PKG)?.let { openApp(it) }
+            ACTION_REFRESH -> if (handleView?.isAttachedToWindow == true || panelView != null) return START_STICKY
         }
         renderSidebar()
         return START_STICKY
@@ -327,113 +328,90 @@ class FloatService : Service() {
         handleView?.visibility = View.VISIBLE
     }
 
-    /** Kartu gelap bersudut bulat dengan tombol aplikasi bulat (gaya Game Space), hanya untuk aplikasi mengambang. */
+    /** Dock ramping: satu kolom tombol aplikasi bulat. Semua aplikasi pilihan tampil (bisa digulir). */
     private fun showPanel() {
         if (panelView != null) return
         val p = Prefs(this)
         val left = p.sidebarSide == "left"
         val sc = screen()
         val pm = packageManager
-        val circle = dp(intArrayOf(44, 52, 60)[p.sidebarSize.coerceIn(0, 2)])
-        val cell = circle + dp(18)
-        val cols = 3
+        val circle = dp(intArrayOf(40, 46, 54)[p.sidebarSize.coerceIn(0, 2)])
+        val gap = dp(8)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(10))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(10), dp(8), dp(10))
         }
-        col.addView(
-            TextView(this).apply {
-                text = "Jendela mengambang"
-                setTextColor(Color.parseColor("#9AA3B2"))
-                textSize = 11f
-                setPadding(dp(4), dp(4), 0, dp(8))
-            },
-        )
-        fun makeItem(iconView: View, label: String, onClick: () -> Unit): View {
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setOnClickListener { onClick() }
-            }
-            val disc = FrameLayout(this).apply {
-                background = shape(Color.parseColor(String.format("#%02X2B313D", opacityByte(p.sidebarOpacity, 1f))), 0f, oval = true)
+        fun disc(content: View, onClick: () -> Unit, onLong: (() -> Unit)? = null): View {
+            val d = FrameLayout(this).apply {
                 clipToOutline = true
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
                 }
+                setOnClickListener { onClick() }
+                if (onLong != null) setOnLongClickListener { onLong(); true }
             }
-            val pad = circle / 6
-            disc.addView(iconView, FrameLayout.LayoutParams(-1, -1).apply { setMargins(pad, pad, pad, pad) })
-            box.addView(disc, LinearLayout.LayoutParams(circle, circle))
-            box.addView(
-                TextView(this).apply {
-                    text = label
-                    setTextColor(Color.parseColor("#D7DCE5"))
-                    textSize = 9.5f
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    gravity = Gravity.CENTER
-                },
-                LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) },
-            )
-            return box
+            d.addView(content, FrameLayout.LayoutParams(-1, -1))
+            return d
         }
-        val items = ArrayList<View>()
+        var count = 0
         p.sidebarApps.forEach { pkg ->
             val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: return@forEach
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             val iv = ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }
-            items.add(makeItem(iv, label) { hidePanel(); openApp(pkg) })
+            col.addView(
+                disc(iv, { hidePanel(); openApp(pkg) }, { toast(label) }),
+                LinearLayout.LayoutParams(circle, circle).apply { bottomMargin = gap },
+            )
+            count++
         }
+        col.addView(
+            View(this).apply { setBackgroundColor(Color.parseColor("#40FFFFFF")) },
+            LinearLayout.LayoutParams(circle - dp(10), dp(1)).apply { bottomMargin = gap },
+        )
         val plus = TextView(this).apply {
             text = "+"
             setTextColor(Color.WHITE)
-            textSize = 24f
+            textSize = 22f
             gravity = Gravity.CENTER
+            background = shape(Color.parseColor("#33FFFFFF"), 0f, oval = true)
         }
-        items.add(
-            makeItem(plus, "Tambah") {
+        col.addView(
+            disc(plus, {
                 hidePanel()
                 startActivity(
                     Intent(this, MainActivity::class.java).putExtra("open", "sidebar").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            },
+            }),
+            LinearLayout.LayoutParams(circle, circle),
         )
-        var rows = 0
-        items.chunked(cols).forEach { chunk ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            chunk.forEach { row.addView(it, LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
-            col.addView(row)
-            rows++
-        }
-        val r = dp(22).toFloat()
+        val r = (circle / 2 + dp(8)).toFloat()
         val root = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            background = shape(Color.parseColor(String.format("#%02X191D26", opacityByte(p.sidebarOpacity, 1f))), r, dp(1), Color.parseColor("#33FFFFFF"))
+            background = shape(Color.parseColor(String.format("#%02X191D26", opacityByte(p.sidebarOpacity, 0.9f))), r, dp(1), Color.parseColor("#33FFFFFF"))
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
             }
-            elevation = dp(10).toFloat()
             addView(col)
             setOnTouchListener { _, e ->
                 if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { hidePanel(); true } else false
             }
         }
-        val panelW = cell * cols + dp(20)
-        val contentH = dp(34) + rows * (circle + dp(34)) + dp(10)
-        val ph = min(contentH, (sc.y * 0.72f).toInt())
+        val panelW = circle + dp(16)
+        val contentH = dp(20) + (count) * (circle + gap) + dp(1) + gap + circle
+        val ph = min(contentH, (sc.y * 0.76f).toInt())
         val handleCenter = (handleLp?.y ?: (sc.y * 0.36f).toInt()) + dp(55)
         val top = (handleCenter - ph / 2).coerceIn(dp(24), max(dp(24), sc.y - ph - dp(24)))
-        val lp = overlayLp(panelW, ph, dp(10), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
+        val lp = overlayLp(panelW, ph, dp(8), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
         if (addView(root, lp)) {
             panelView = root
             handleView?.visibility = View.INVISIBLE
             root.pivotX = if (left) 0f else panelW.toFloat()
             root.pivotY = ph / 2f
-            root.scaleX = 0.7f; root.scaleY = 0.7f; root.alpha = 0f
-            root.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(160).start()
+            root.scaleX = 0.8f; root.scaleY = 0.8f; root.alpha = 0f
+            root.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150).start()
         }
     }
 
@@ -516,21 +494,21 @@ class FloatService : Service() {
         val phoneLand = sc.x > sc.y
         val aspect = if (win) 16f / 9f else 0.62f
         val fh = when {
-            phoneLand -> floatArrayOf(0.70f, 0.80f, 0.88f)
+            phoneLand -> floatArrayOf(0.82f, 0.90f, 0.96f)
             win -> floatArrayOf(0.26f, 0.30f, 0.34f)
             else -> floatArrayOf(0.46f, 0.58f, 0.70f)
         }[size]
         var h = (sc.y * fh).toInt()
         var w = (h * aspect).toInt()
         val maxW = (sc.x * 0.94f).toInt()
-        val maxH = if (phoneLand) sc.y - dp(60) else sc.y - dp(120)
+        val maxH = if (phoneLand) sc.y - dp(46) else sc.y - dp(120)
         if (w > maxW) { w = maxW; h = (w / aspect).toInt() }
         if (h > maxH) { h = maxH; w = (h * aspect).toInt() }
         if (w < dp(236)) w = min(dp(236), maxW)
         val off = (index % 4) * dp(28)
         val x = ((sc.x - w) / 2 + off).coerceIn(0, max(0, sc.x - w))
-        val y0 = if (phoneLand) dp(30) else (sc.y * 0.08f).toInt() + dp(40)
-        val y = (y0 + off).coerceIn(0, max(0, sc.y - h - dp(60)))
+        val y0 = if (phoneLand) dp(12) else (sc.y * 0.08f).toInt() + dp(40)
+        val y = (y0 + off).coerceIn(0, max(0, sc.y - h - dp(50)))
         return Rect(x, y, x + w, y + h)
     }
 
@@ -1021,10 +999,18 @@ class FloatService : Service() {
         private const val NOTIF_ID = 1001
         private const val ACTION_STOP = "com.floatspace.app.action.STOP"
         private const val ACTION_OPEN = "com.floatspace.app.action.OPEN"
+        private const val ACTION_REFRESH = "com.floatspace.app.action.REFRESH"
         private const val EXTRA_PKG = "pkg"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, FloatService::class.java))
+        }
+
+        /** Pastikan layanan hidup dan handle sidebar terpasang. */
+        fun ensure(context: Context) {
+            runCatching {
+                context.startForegroundService(Intent(context, FloatService::class.java).setAction(ACTION_REFRESH))
+            }
         }
 
         fun stop(context: Context) {

@@ -104,7 +104,7 @@ fun FloatSpaceApp(resumeTick: Int) {
             Box(Modifier.fillMaxSize()) {
                 AppBackground(prefs)
                 when (screen) {
-                    Screen.HOME -> HomeScreen(prefs, apps, diag, onGoSetup = { screen = Screen.SETUP }, onLaunch = { launchApp(it) })
+                    Screen.HOME -> HomeScreen(prefs, apps, diag, onGoSetup = { screen = Screen.SETUP }, onAddApps = { screen = Screen.APPS }, onLaunch = { launchApp(it) })
                     Screen.APPS -> AppsScreen(prefs, apps, onLaunch = { launchApp(it) })
                     Screen.SETTINGS -> SettingsScreen(prefs, diag, onNav = { screen = it })
                     Screen.WALLPAPER -> WallpaperScreen(prefs, onBack = { screen = Screen.SETTINGS }, onPickGallery = {

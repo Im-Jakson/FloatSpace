@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.6.0-beta.1
+- Setup: langkah baru Aksesibilitas (menggantikan langkah mode jendela bebas yang tidak lagi dipakai). Layanan ringan, tidak membaca layar; menjaga sidebar tetap hidup saat FloatSpace dihapus dari recents dan memunculkannya lagi saat pindah aplikasi atau game.
+- Menu Utama: semua aplikasi sidebar tampil (bukan hanya 4) dalam grid, plus tombol Tambah. Daftar aplikasi dipindah dari Setelan > Sidebar.
+- Sidebar baru: dock ramping satu kolom tombol bulat; tahan ikon untuk melihat nama. Kotak aneh di belakang panel saat transparan sudah dihapus (bayangan ditiadakan).
+- Jendela di HP landscape lebih besar.
+
 ## 0.5.3-beta.1
 - Mode landscape: jendela jauh lebih besar (hampir setinggi layar) dan lebar minimal agar toolbar (termasuk tombol putar) tidak terpotong.
 - Kotak di sekitar pegangan resize dihapus total (bayangan jendela ditiadakan).
