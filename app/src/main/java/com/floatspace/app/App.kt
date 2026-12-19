@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import com.floatspace.app.data.LaunchableApp
 import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.loadApps
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.floatspace.app.data.readDiagnostics
 import com.floatspace.app.launch.FloatLauncher
 import com.floatspace.app.data.Shizu
@@ -57,7 +61,9 @@ fun FloatSpaceApp(resumeTick: Int) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
     val prefs = remember { Prefs(context) }
-    val apps = remember { loadApps(context) }
+    val apps by produceState(initialValue = emptyList<com.floatspace.app.data.LaunchableApp>()) {
+        value = withContext(Dispatchers.Default) { loadApps(context) }
+    }
     var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.APPS else Screen.HOME) }
     var manualRefresh by remember { mutableIntStateOf(0) }
     val diag = remember(resumeTick, manualRefresh) { readDiagnostics(context) }

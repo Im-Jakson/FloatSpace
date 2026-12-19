@@ -43,7 +43,7 @@ import com.floatspace.app.data.Prefs
 fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp) -> Unit) {
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
-    val matched = apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
+    val matched = remember(apps, search) { apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) } }
     val list = when (filter) {
         1 -> matched.filter { it.packageName in prefs.sidebarApps }
         2 -> prefs.recents.mapNotNull { p -> matched.firstOrNull { it.packageName == p } }
@@ -103,13 +103,13 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
                 }
             }
         } else {
-            items(list, key = { it.packageName }) { app ->
+            items(list, key = { it.packageName }, contentType = { 0 }) { app ->
                 val fav = app.packageName in prefs.sidebarApps
                 Row(
                     Modifier.fillMaxWidth().glass(22.dp).clickable { onLaunch(app) }.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(app.icon, 42.dp)
+                    AppIcon(app.bitmap, 42.dp)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(app.label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
                     }

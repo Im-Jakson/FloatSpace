@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.4.1-beta.1"
+const val VERSION_LABEL = "0.5.0-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -85,6 +85,11 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Ukuran jendela awal", sizeNames[prefs.windowSize].replaceFirstChar { it.uppercase() }) {
                 prefs.updateWindowSize((prefs.windowSize + 1) % 3)
             }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(
+                Color(0xFFD1884F), Icons.Rounded.Layers, "Mode jendela",
+                if (prefs.windowMode == "container") "Kontainer (digambar FloatSpace)" else "Sistem (jendela paksa)",
+            ) { prefs.updateWindowMode(if (prefs.windowMode == "container") "system" else "container") }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF3A8FD9), Icons.Rounded.Opacity, "Transparansi", listOf("Pekat", "Sedang", "Bening")[prefs.glass]) {
                 prefs.updateGlass((prefs.glass + 1) % 3)

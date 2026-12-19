@@ -1,0 +1,350 @@
+package com.floatspace.app.overlay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Point
+import android.graphics.SurfaceTexture
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import com.floatspace.app.data.FloatLog
+import com.floatspace.app.data.Shizu
+import java.util.concurrent.ExecutorService
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Tombol bergambar sederhana (tanpa file ikon). */
+private class ToolIcon(context: Context, private val kind: Int) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = resources.displayMetrics.density * 2f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cx = w / 2
+        val cy = h / 2
+        val r = min(w, h) * 0.22f
+        when (kind) {
+            0 -> c.drawPath(Path().apply { moveTo(cx + r * 0.5f, cy - r); lineTo(cx - r * 0.6f, cy); lineTo(cx + r * 0.5f, cy + r) }, paint)
+            1 -> c.drawLine(cx - r, cy + r * 0.6f, cx + r, cy + r * 0.6f, paint)
+            2 -> c.drawRoundRect(cx - r, cy - r, cx + r, cy + r, r * 0.3f, r * 0.3f, paint)
+            else -> {
+                c.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
+                c.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
+            }
+        }
+    }
+}
+
+/**
+ * Jendela aplikasi yang digambar FloatSpace sendiri: isi aplikasi (di layar virtual) ditampilkan lewat
+ * TextureView di dalam kartu bersudut bulat, tanpa bilah judul sistem. Handle di atas untuk memindah,
+ * ketuk handle untuk toolbar, pegangan di sudut kanan bawah untuk mengubah ukuran.
+ */
+class ContainerWindow(
+    private val ctx: Context,
+    private val wm: WindowManager,
+    private val main: Handler,
+    private val io: ExecutorService,
+    val pkg: String,
+    private val component: String,
+    private val listener: Listener,
+) {
+    interface Listener {
+        fun onMinimize(w: ContainerWindow)
+        fun onFullscreen(w: ContainerWindow)
+        fun onClose(w: ContainerWindow)
+        fun onFailed(w: ContainerWindow, reason: String)
+    }
+
+    private val density = ctx.resources.displayMetrics.density
+    private fun dp(v: Int) = (v * density).toInt()
+    private val handleH = dp(40)
+    private val radius = dp(18).toFloat()
+
+    private var root: FrameLayout? = null
+    private var lp: WindowManager.LayoutParams? = null
+    private var texture: TextureView? = null
+    private var surface: Surface? = null
+    private var toolbar: View? = null
+    private var pill: View? = null
+    private var vd: VDisplay? = null
+    private var closed = false
+    private var offscreen = false
+    private var savedX = 0
+    private var savedY = 0
+    private var creating = false
+    private val resizeRunnable = Runnable { applyResize() }
+
+    val displayId: Int get() = vd?.id ?: -1
+
+    private fun screen(): Point {
+        val p = Point()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealSize(p)
+        return p
+    }
+
+    private fun shape(color: Int, r: Float, stroke: Int = 0, strokeColor: Int = 0) = GradientDrawable().apply {
+        cornerRadius = r
+        setColor(color)
+        if (stroke > 0) setStroke(stroke, strokeColor)
+    }
+
+    /** Tampilkan jendela. [contentW]/[contentH] = ukuran isi aplikasi dalam piksel. */
+    fun show(contentW: Int, contentH: Int, x: Int, y: Int): Boolean {
+        val rootView = FrameLayout(ctx)
+        val card = FrameLayout(ctx).apply {
+            background = shape(Color.BLACK, radius, dp(1), Color.parseColor("#44FFFFFF"))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, radius) }
+            }
+            elevation = dp(8).toFloat()
+        }
+        val tv = TextureView(ctx).apply { isOpaque = false }
+        texture = tv
+        card.addView(tv, FrameLayout.LayoutParams(-1, -1))
+        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                st.setDefaultBufferSize(w, h)
+                val sf = Surface(st)
+                surface = sf
+                startDisplay(sf, w, h)
+            }
+
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                st.setDefaultBufferSize(w, h)
+                main.removeCallbacks(resizeRunnable)
+                main.postDelayed(resizeRunnable, 180)
+            }
+
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                if (!closed) vd?.let { d -> io.execute { ContainerEngine.setSurface(d, null) } }
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        }
+        tv.setOnTouchListener { v, e ->
+            val d = vd
+            if (d != null && v.width > 0 && v.height > 0) {
+                val c = MotionEvent.obtain(e)
+                c.transform(Matrix().apply { setScale(d.w.toFloat() / v.width, d.h.toFloat() / v.height) })
+                ContainerEngine.injectTouch(d, c)
+            }
+            true
+        }
+        rootView.addView(card, FrameLayout.LayoutParams(-1, -1).apply { topMargin = handleH })
+
+        // handle + toolbar
+        val handle = FrameLayout(ctx)
+        val pillView = View(ctx).apply { background = shape(Color.parseColor("#E6FFFFFF"), dp(3).toFloat(), dp(1), Color.parseColor("#55000000")) }
+        pill = pillView
+        handle.addView(pillView, FrameLayout.LayoutParams(dp(56), dp(5), Gravity.CENTER or Gravity.BOTTOM).apply { bottomMargin = dp(8) })
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = shape(Color.parseColor("#F01A1F27"), dp(20).toFloat(), dp(1), Color.parseColor("#33FFFFFF"))
+            visibility = View.GONE
+            fun btn(kind: Int, action: () -> Unit) {
+                val b = ToolIcon(ctx, kind)
+                b.setOnClickListener { action() }
+                addView(b, LinearLayout.LayoutParams(dp(44), dp(34)))
+            }
+            btn(0) { back() }
+            btn(1) { listener.onMinimize(this@ContainerWindow) }
+            btn(2) { listener.onFullscreen(this@ContainerWindow) }
+            btn(3) { listener.onClose(this@ContainerWindow) }
+        }
+        toolbar = bar
+        handle.addView(bar, FrameLayout.LayoutParams(-2, dp(34), Gravity.CENTER or Gravity.BOTTOM).apply { bottomMargin = dp(3) })
+        rootView.addView(handle, FrameLayout.LayoutParams(-1, handleH, Gravity.TOP))
+        handle.setOnTouchListener(DragTouch())
+
+        // pegangan ukuran
+        val grip = View(ctx).apply {
+            background = shape(Color.parseColor("#88FFFFFF"), dp(4).toFloat())
+            alpha = 0.75f
+        }
+        val gp = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(6), dp(6)) }
+        rootView.addView(grip, gp)
+        grip.setOnTouchListener(ResizeTouch())
+
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        val params = WindowManager.LayoutParams(
+            contentW, contentH + handleH, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            this.x = x
+            this.y = y
+            if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        lp = params
+        root = rootView
+        return runCatching { wm.addView(rootView, params) }.onFailure {
+            FloatLog.add("Jendela kontainer gagal ditambahkan: " + it.javaClass.simpleName)
+        }.isSuccess
+    }
+
+    private fun startDisplay(sf: Surface, w: Int, h: Int) {
+        if (creating || vd != null) return
+        creating = true
+        val dpi = ctx.resources.displayMetrics.densityDpi
+        io.execute {
+            FloatLog.add("Kontainer $pkg: buat layar virtual ${w}x$h")
+            val d = ContainerEngine.create("FloatSpace-$pkg", w, h, dpi, sf)
+            creating = false
+            if (d == null) {
+                main.post { if (!closed) listener.onFailed(this, "Layar virtual gagal dibuat") }
+                return@execute
+            }
+            if (closed) { ContainerEngine.release(d); return@execute }
+            vd = d
+            val r = Shizu.exec("am start --display ${d.id} -n $component")
+            if (r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)) {
+                FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
+            }
+        }
+    }
+
+    private fun applyResize() {
+        val tv = texture ?: return
+        val d = vd ?: return
+        if (tv.width <= 0 || tv.height <= 0 || closed) return
+        val w = tv.width
+        val h = tv.height
+        if (w == d.w && h == d.h) return
+        val dpi = d.dpi
+        io.execute { ContainerEngine.resize(d, w, h, dpi) }
+    }
+
+    private fun back() {
+        val id = vd?.id ?: return
+        io.execute { Shizu.exec("input -d $id keyevent 4", log = false) }
+    }
+
+    private fun toggleToolbar() {
+        val bar = toolbar ?: return
+        val show = bar.visibility != View.VISIBLE
+        bar.visibility = if (show) View.VISIBLE else View.GONE
+        pill?.visibility = if (show) View.INVISIBLE else View.VISIBLE
+    }
+
+    fun hideToolbar() {
+        toolbar?.visibility = View.GONE
+        pill?.visibility = View.VISIBLE
+    }
+
+    /** Minimalkan: pindahkan jendela ke luar layar, layar virtual tetap hidup. */
+    fun moveOff() {
+        val p = lp ?: return
+        val r = root ?: return
+        if (offscreen) return
+        hideToolbar()
+        savedX = p.x; savedY = p.y
+        p.x = screen().x + dp(60)
+        offscreen = true
+        runCatching { wm.updateViewLayout(r, p) }
+    }
+
+    fun moveBack() {
+        val p = lp ?: return
+        val r = root ?: return
+        if (!offscreen) return
+        p.x = savedX; p.y = savedY
+        offscreen = false
+        runCatching { wm.updateViewLayout(r, p) }
+    }
+
+    fun release() {
+        if (closed) return
+        closed = true
+        main.removeCallbacks(resizeRunnable)
+        root?.let { v -> runCatching { wm.removeView(v) } }
+        root = null
+        val d = vd
+        val sf = surface
+        io.execute {
+            if (d != null) ContainerEngine.release(d)
+            runCatching { sf?.release() }
+        }
+        vd = null
+    }
+
+    private inner class DragTouch : View.OnTouchListener {
+        private var dx = 0f
+        private var dy = 0f
+        private var sx = 0
+        private var sy = 0
+        private var moved = false
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val p = lp ?: return true
+            val r = root ?: return true
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y; moved = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val mx = e.rawX - dx
+                    val my = e.rawY - dy
+                    if (!moved && (abs(mx) > dp(8) || abs(my) > dp(8))) moved = true
+                    if (moved) {
+                        val sc = screen()
+                        p.x = (sx + mx).toInt().coerceIn(-p.width + dp(80), sc.x - dp(80))
+                        p.y = (sy + my).toInt().coerceIn(0, max(0, sc.y - dp(60)))
+                        runCatching { wm.updateViewLayout(r, p) }
+                    }
+                }
+                MotionEvent.ACTION_UP -> if (!moved) toggleToolbar()
+            }
+            return true
+        }
+    }
+
+    private inner class ResizeTouch : View.OnTouchListener {
+        private var dx = 0f
+        private var dy = 0f
+        private var sw = 0
+        private var sh = 0
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val p = lp ?: return true
+            val r = root ?: return true
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sw = p.width; sh = p.height }
+                MotionEvent.ACTION_MOVE -> {
+                    val sc = screen()
+                    p.width = (sw + e.rawX - dx).toInt().coerceIn(dp(220), sc.x)
+                    p.height = (sh + e.rawY - dy).toInt().coerceIn(handleH + dp(260), sc.y)
+                    runCatching { wm.updateViewLayout(r, p) }
+                }
+            }
+            return true
+        }
+    }
+}

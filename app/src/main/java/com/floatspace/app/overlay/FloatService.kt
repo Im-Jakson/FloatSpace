@@ -91,6 +91,7 @@ class FloatService : Service() {
         var bubble: View? = null
         var pending: Rect? = null
         var resizing = false
+        var cw: ContainerWindow? = null
     }
 
     private data class TaskBlock(val id: Int, val mode: String?, val visible: Boolean?, val text: String, val bounds: Rect?)
@@ -166,7 +167,7 @@ class FloatService : Service() {
     private fun teardown() {
         removeSidebar()
         hideTarget()
-        sessions.toList().forEach { removeOverlays(it); removeBubble(it) }
+        sessions.toList().forEach { removeOverlays(it); removeBubble(it); it.cw?.release() }
         sessions.clear()
     }
 
@@ -247,13 +248,22 @@ class FloatService : Service() {
         val zoneW = dp(32)
         val zoneH = dp(110)
         val zone = FrameLayout(this)
-        val pill = View(this).apply {
-            background = shape(Color.parseColor("#CCFFFFFF"), dp(3).toFloat(), dp(1), Color.parseColor("#55000000"))
-            alpha = 0.9f
+        val rt = dp(10).toFloat()
+        val tabRadii = if (left) floatArrayOf(0f, 0f, rt, rt, rt, rt, 0f, 0f) else floatArrayOf(rt, rt, 0f, 0f, 0f, 0f, rt, rt)
+        val tab = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadii = tabRadii
+                setColor(Color.parseColor("#B3222733"))
+                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+            }
         }
+        tab.addView(
+            View(this).apply { background = shape(Color.parseColor("#CCFFFFFF"), dp(2).toFloat()) },
+            FrameLayout.LayoutParams(dp(3), dp(24), Gravity.CENTER),
+        )
         zone.addView(
-            pill,
-            FrameLayout.LayoutParams(dp(5), dp(60), (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL),
+            tab,
+            FrameLayout.LayoutParams(dp(13), dp(64), (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL),
         )
         val startY = (p.sidebarY * sc.y).toInt().coerceIn(dp(24), max(dp(24), sc.y - zoneH - dp(24)))
         val lp = overlayLp(zoneW, zoneH, 0, startY, (if (left) Gravity.START else Gravity.END) or Gravity.TOP)
@@ -301,88 +311,113 @@ class FloatService : Service() {
         handleView?.visibility = View.VISIBLE
     }
 
-    /** Panel menempel di tepi layar, sejajar posisi handle, dengan ikon dan nama aplikasi. */
+    /** Kartu gelap bersudut bulat dengan tombol aplikasi bulat (gaya Game Space), hanya untuk aplikasi mengambang. */
     private fun showPanel() {
         if (panelView != null) return
         val p = Prefs(this)
         val left = p.sidebarSide == "left"
         val sc = screen()
         val pm = packageManager
-        val iconPx = dp(intArrayOf(38, 46, 54)[p.sidebarSize.coerceIn(0, 2)])
-        val itemH = iconPx + dp(30)
-        val panelW = iconPx + dp(30)
+        val circle = dp(intArrayOf(44, 52, 60)[p.sidebarSize.coerceIn(0, 2)])
+        val cell = circle + dp(18)
+        val cols = 3
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+            setPadding(dp(10), dp(6), dp(10), dp(10))
         }
-        fun item(iconView: View, label: String, onClick: () -> Unit) {
+        col.addView(
+            TextView(this).apply {
+                text = "Jendela mengambang"
+                setTextColor(Color.parseColor("#9AA3B2"))
+                textSize = 11f
+                setPadding(dp(4), dp(4), 0, dp(8))
+            },
+        )
+        fun makeItem(iconView: View, label: String, onClick: () -> Unit): View {
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(4), 0, dp(4))
                 setOnClickListener { onClick() }
             }
-            box.addView(iconView, LinearLayout.LayoutParams(iconPx, iconPx))
+            val disc = FrameLayout(this).apply {
+                background = shape(Color.parseColor("#2B313D"), 0f, oval = true)
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
+                }
+            }
+            val pad = circle / 6
+            disc.addView(iconView, FrameLayout.LayoutParams(-1, -1).apply { setMargins(pad, pad, pad, pad) })
+            box.addView(disc, LinearLayout.LayoutParams(circle, circle))
             box.addView(
                 TextView(this).apply {
                     text = label
-                    setTextColor(Color.WHITE)
-                    textSize = 10f
+                    setTextColor(Color.parseColor("#D7DCE5"))
+                    textSize = 9.5f
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER
                 },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) },
+                LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) },
             )
-            col.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemH))
+            return box
         }
-        var count = 0
+        val items = ArrayList<View>()
         p.sidebarApps.forEach { pkg ->
             val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: return@forEach
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             val iv = ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }
-            item(iv, label) { hidePanel(); openApp(pkg) }
-            count++
+            items.add(makeItem(iv, label) { hidePanel(); openApp(pkg) })
         }
         val plus = TextView(this).apply {
             text = "+"
             setTextColor(Color.WHITE)
             textSize = 24f
             gravity = Gravity.CENTER
-            background = shape(Color.parseColor("#33FFFFFF"), 0f, oval = true)
         }
-        item(plus, "Tambah") {
-            hidePanel()
-            startActivity(
-                Intent(this, MainActivity::class.java).putExtra("open", "sidebar").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+        items.add(
+            makeItem(plus, "Tambah") {
+                hidePanel()
+                startActivity(
+                    Intent(this, MainActivity::class.java).putExtra("open", "sidebar").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            },
+        )
+        var rows = 0
+        items.chunked(cols).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { row.addView(it, LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
+            col.addView(row)
+            rows++
         }
-        val r = dp(26).toFloat()
-        val radii = if (left) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f) else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        val r = dp(22).toFloat()
         val root = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            background = GradientDrawable().apply {
-                cornerRadii = radii
-                setColor(Color.parseColor("#F01A1F27"))
-                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+            background = shape(Color.parseColor("#F2191D26"), r, dp(1), Color.parseColor("#33FFFFFF"))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
             }
+            elevation = dp(10).toFloat()
             addView(col)
             setOnTouchListener { _, e ->
                 if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { hidePanel(); true } else false
             }
         }
-        val contentH = (count + 1) * itemH + dp(16)
+        val panelW = cell * cols + dp(20)
+        val contentH = dp(34) + rows * (circle + dp(34)) + dp(10)
         val ph = min(contentH, (sc.y * 0.72f).toInt())
         val handleCenter = (handleLp?.y ?: (sc.y * 0.36f).toInt()) + dp(55)
         val top = (handleCenter - ph / 2).coerceIn(dp(24), max(dp(24), sc.y - ph - dp(24)))
-        val lp = overlayLp(panelW, ph, 0, top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
+        val lp = overlayLp(panelW, ph, dp(10), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
         if (addView(root, lp)) {
             panelView = root
             handleView?.visibility = View.INVISIBLE
-            root.translationX = if (left) -panelW.toFloat() else panelW.toFloat()
-            root.animate().translationX(0f).setDuration(170).start()
+            root.pivotX = if (left) 0f else panelW.toFloat()
+            root.pivotY = ph / 2f
+            root.scaleX = 0.7f; root.scaleY = 0.7f; root.alpha = 0f
+            root.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(160).start()
         }
     }
 
@@ -421,6 +456,10 @@ class FloatService : Service() {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg)
         val s = Session(pkg, label, component)
+        if (Prefs(this).windowMode == "container") {
+            openContainer(s)
+            return
+        }
         s.bounds = initialBounds(sessions.size)
         pendingOpens++
         io.execute {
@@ -452,6 +491,48 @@ class FloatService : Service() {
                 sessions.add(s)
                 addOverlays(s)
             }
+        }
+    }
+
+    private val containerListener = object : ContainerWindow.Listener {
+        private fun find(w: ContainerWindow) = sessions.firstOrNull { it.cw === w }
+        override fun onMinimize(w: ContainerWindow) { find(w)?.let { minimize(it) } }
+        override fun onClose(w: ContainerWindow) { find(w)?.let { close(it) } }
+        override fun onFullscreen(w: ContainerWindow) {
+            val s = find(w) ?: return
+            w.release()
+            sessions.remove(s)
+            io.execute {
+                Thread.sleep(500)
+                Shizu.exec("am start -n ${s.component}")
+            }
+            maybeStop()
+        }
+        override fun onFailed(w: ContainerWindow, reason: String) {
+            FloatLog.add("Kontainer gagal: $reason")
+            find(w)?.let { sessions.remove(it) }
+            w.release()
+            toast("Mode kontainer gagal: $reason. Buka Setup > Log lalu kirim ke Claude, atau pilih mode Sistem di Setelan.")
+            maybeStop()
+        }
+    }
+
+    private fun openContainer(s: Session) {
+        val sc = screen()
+        val size = Prefs(this).windowSize.coerceIn(0, 2)
+        val w = (sc.x * floatArrayOf(0.66f, 0.78f, 0.9f)[size]).toInt()
+        val h = (sc.y * floatArrayOf(0.46f, 0.58f, 0.7f)[size]).toInt()
+        val off = (sessions.size % 4) * dp(28)
+        val x = ((sc.x - w) / 2 + off).coerceIn(0, max(0, sc.x - w))
+        val y = (sc.y * 0.08f).toInt() + dp(40) + off
+        val cw = ContainerWindow(this, wm, main, io, s.pkg, s.component, containerListener)
+        s.cw = cw
+        FloatLog.add("Buka ${s.pkg} dalam kontainer ${w}x$h")
+        if (cw.show(w, h, x, y)) {
+            touch(s)
+            sessions.add(s)
+        } else {
+            toast("Jendela kontainer tidak bisa ditampilkan. Pastikan izin tampil di atas aplikasi lain aktif.")
         }
     }
 
@@ -526,6 +607,7 @@ class FloatService : Service() {
     }
 
     private fun focus(s: Session) {
+        if (s.cw != null) return
         io.execute { Shizu.exec("am start -n ${s.component} --windowingMode 5") }
         requestResize(s, s.bounds)
     }
@@ -579,6 +661,7 @@ class FloatService : Service() {
     }
 
     private fun dropSession(s: Session) {
+        s.cw?.release()
         removeOverlays(s)
         removeBubble(s)
         sessions.remove(s)
@@ -736,6 +819,12 @@ class FloatService : Service() {
         s.minimized = true
         s.systemMin = false
         touch(s)
+        val cwin = s.cw
+        if (cwin != null) {
+            cwin.moveOff()
+            addBubble(s)
+            return
+        }
         removeOverlays(s)
         val sc = screen()
         val off = Rect(s.bounds)
@@ -750,6 +839,11 @@ class FloatService : Service() {
         s.systemMin = false
         touch(s)
         removeBubble(s)
+        val cwin = s.cw
+        if (cwin != null) {
+            cwin.moveBack()
+            return
+        }
         io.execute { Shizu.exec("am start -n ${s.component} --windowingMode 5") }
         requestResize(s, s.bounds)
         addOverlays(s)
@@ -764,6 +858,7 @@ class FloatService : Service() {
     }
 
     private fun close(s: Session) {
+        s.cw?.release()
         removeOverlays(s)
         removeBubble(s)
         sessions.remove(s)

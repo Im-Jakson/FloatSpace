@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.5.0-beta.1
+- Mode jendela baru "Kontainer": aplikasi berjalan di layar virtual (Shizuku) dan digambar FloatSpace sendiri di jendela bersudut bulat, tanpa tombol sistem (back, minimal, kotak, silang). Handle untuk memindah, toolbar (kembali, minimalkan, layar penuh, tutup), pegangan ubah ukuran, bubble saat diminimalkan, tarik bubble ke X untuk menutup.
+- Mode lama tetap ada sebagai "Sistem (jendela paksa)"; pilih di Setelan > Mode jendela. Tidak ada pindah otomatis: kalau kontainer gagal, tampil pesan dan Log di Setup.
+- Sidebar gaya Game Space: tab di tepi layar yang membuka kartu gelap dengan tombol aplikasi bulat.
+- Daftar aplikasi lebih ringan: ikon dirender sekali di latar belakang sebagai bitmap, tidak lagi membuat View per baris.
+
 ## 0.4.1-beta.1
 - Perbaikan utama: perintah Shizuku gagal dengan "process hasn't exited", sehingga jendela tidak terdeteksi.
 - Sidebar dipindah ke Menu Utama (aktif/mati, posisi, ukuran). Menu Sidebar di Setelan dihapus.
