@@ -1,5 +1,45 @@
 # Catatan perubahan
 
+## 0.6.0-beta.1
+- Setup: langkah baru Aksesibilitas (menggantikan langkah mode jendela bebas yang tidak lagi dipakai). Layanan ringan, tidak membaca layar; menjaga sidebar tetap hidup saat FloatSpace dihapus dari recents dan memunculkannya lagi saat pindah aplikasi atau game.
+- Menu Utama: semua aplikasi sidebar tampil (bukan hanya 4) dalam grid, plus tombol Tambah. Daftar aplikasi dipindah dari Setelan > Sidebar.
+- Sidebar baru: dock ramping satu kolom tombol bulat; tahan ikon untuk melihat nama. Kotak aneh di belakang panel saat transparan sudah dihapus (bayangan ditiadakan).
+- Jendela di HP landscape lebih besar.
+
+## 0.5.3-beta.1
+- Mode landscape: jendela jauh lebih besar (hampir setinggi layar) dan lebar minimal agar toolbar (termasuk tombol putar) tidak terpotong.
+- Kotak di sekitar pegangan resize dihapus total (bayangan jendela ditiadakan).
+- Sidebar tetap hidup saat FloatSpace dihapus dari recents: dihidupkan lagi otomatis, juga setelah HP restart atau aplikasi diperbarui.
+- Transparansi menu samping jadi slider 15-100%, berlaku untuk tab, kartu, dan tombol bulat.
+
+## 0.5.2-beta.1
+- Game yang mewajibkan layar mendatar dibuka di jendela mendatar (16:9) walau HP tegak; aplikasi biasa tetap tegak. Tombol putar di toolbar untuk menukar bentuk jendela.
+- Saat HP diputar, jendela menjaga bentuknya dan menyesuaikan ukuran (tidak lagi dipaksa melebar).
+- Menu Sidebar pindah ke Setelan.
+- Pegangan resize lebih bersih (kotak gelap di sekitarnya dihapus).
+- Tentang: tulisan kredit dan tautan GitHub dihapus.
+
+## 0.5.1-beta.1
+- Layar diputar (landscape/portrait): jendela, sidebar, dan bubble menyesuaikan ukuran layar, layar virtual ikut di-resize.
+- Resize langsung: pegangan sudut kanan bawah kini terlihat, plus tepi kanan dan tepi bawah bisa ditarik.
+- Menu "Mode jendela" dihapus; jendela selalu memakai kontainer.
+- Menu Utama: kartu "Terakhir dipakai" dihapus, Sidebar naik; tambah pengaturan transparansi menu samping.
+- Animasi ringan: jendela muncul/tutup/minimalkan, bubble muncul dengan efek pantul.
+
+## 0.5.0-beta.1
+- Mode jendela baru "Kontainer": aplikasi berjalan di layar virtual (Shizuku) dan digambar FloatSpace sendiri di jendela bersudut bulat, tanpa tombol sistem (back, minimal, kotak, silang). Handle untuk memindah, toolbar (kembali, minimalkan, layar penuh, tutup), pegangan ubah ukuran, bubble saat diminimalkan, tarik bubble ke X untuk menutup.
+- Mode lama tetap ada sebagai "Sistem (jendela paksa)"; pilih di Setelan > Mode jendela. Tidak ada pindah otomatis: kalau kontainer gagal, tampil pesan dan Log di Setup.
+- Sidebar gaya Game Space: tab di tepi layar yang membuka kartu gelap dengan tombol aplikasi bulat.
+- Daftar aplikasi lebih ringan: ikon dirender sekali di latar belakang sebagai bitmap, tidak lagi membuat View per baris.
+
+## 0.4.1-beta.1
+- Perbaikan utama: perintah Shizuku gagal dengan "process hasn't exited", sehingga jendela tidak terdeteksi.
+- Sidebar dipindah ke Menu Utama (aktif/mati, posisi, ukuran). Menu Sidebar di Setelan dihapus.
+- Tab Aplikasi: filter Favorit diganti Sidebar; ketuk bintang untuk menaruh aplikasi di sidebar.
+- Sidebar gaya baru: handle dengan area sentuh lebar, bisa digeser ke atas atau bawah, panel menempel di tepi dengan ikon dan nama, ukuran kecil/sedang/besar.
+- Jendela gaya Samsung: handle pil di atas jendela (geser untuk memindah, ketuk untuk toolbar minimalkan, layar penuh, tutup).
+- Jendela yang diminimalkan atau ditutup lewat tombol sistem dipantau: bubble muncul saat diminimalkan, overlay hilang saat ditutup.
+
 ## 0.4.0-beta.1
 - Jendela mengambang sungguhan lewat Shizuku: aplikasi dibuka dalam mode freeform, posisi dan ukuran diatur FloatSpace.
 - Sidebar di tepi layar (kiri atau kanan) berisi aplikasi pilihan. Ketuk aplikasi untuk membuka jendela mengambang.
@@ -21,5 +61,3 @@
 
 ## 0.2.0-preview
 - Pratinjau awal: daftar aplikasi, favorit, riwayat, dan diagnostik perangkat.
-
-Created by: Jakson & Claude

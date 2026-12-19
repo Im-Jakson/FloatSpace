@@ -12,8 +12,8 @@ android {
         applicationId = "com.floatspace.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0-beta.1"
+        versionCode = 10
+        versionName = "0.6.0-beta.1"
     }
 
     // Kunci tetap untuk build beta, supaya update bisa ditimpa tanpa hapus aplikasi lama.
@@ -45,5 +45,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

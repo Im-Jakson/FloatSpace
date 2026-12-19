@@ -127,23 +127,20 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
             }
         }
         StepCard(
-            5, "Mode jendela bebas", diag.freeform,
+            5, "Aksesibilitas", diag.accessibility,
             listOf(
-                "Buka **Pengaturan**, lalu **Tentang ponsel**, lalu **Versi**.",
-                "Ketuk **Nomor build** 7 kali sampai muncul pesan mode pengembang aktif.",
-                "Kembali ke Pengaturan dan buka **Opsi pengembang** (di sebagian HP ada di **Pengaturan tambahan**).",
-                "Nyalakan **Aktifkan jendela mode bebas** dan **Paksa aktivitas agar dapat diubah ukurannya**.",
-                "Restart HP.",
+                "Ketuk **Buka pengaturan aksesibilitas** di bawah.",
+                "Pilih **Aplikasi terpasang** atau **Layanan terpasang**, lalu **FloatSpace**.",
+                "Nyalakan saklarnya dan setujui izinnya.",
+                "Kalau saklar abu-abu: buka **Info aplikasi** FloatSpace, titik tiga di pojok, **Izinkan pengaturan terbatas**, lalu ulangi.",
             ),
-            note = "Tanpa ini sebagian besar HP tetap membuka aplikasi layar penuh. Tidak semua HP punya opsi ini.",
-            button = "Buka opsi pengembang",
+            note = "Menjaga sidebar tetap hidup walau FloatSpace dihapus dari recents, dan memunculkannya lagi saat pindah aplikasi atau game. FloatSpace tidak membaca isi layar. Status: " +
+                (if (diag.accessibility) "aktif" else "belum aktif"),
+            button = "Buka pengaturan aksesibilitas",
+            secondButton = "Buka info aplikasi",
+            onSecond = { open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri(context))) },
         ) {
-            open(
-                context,
-                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-                Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
-                Intent(Settings.ACTION_SETTINGS),
-            )
+            open(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         GlassCard(Modifier.padding(top = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +152,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
             DiagRow("Notifikasi", if (diag.notifications) "Aktif" else "Belum", diag.notifications)
             DiagRow("Baterai tidak dibatasi", if (diag.battery) "Ya" else if (prefs.batteryManual) "Ditandai manual" else "Belum", batteryOk)
             DiagRow("Shizuku", if (diag.shizukuGranted) "Siap" else if (diag.shizukuRunning) "Belum diberi izin" else if (diag.shizukuInstalled) "Belum dijalankan" else "Belum terpasang", diag.shizukuGranted)
-            DiagRow("Jendela mode bebas", if (diag.freeform) "Tersedia" else "Belum terdeteksi", diag.freeform)
+            DiagRow("Aksesibilitas", if (diag.accessibility) "Aktif" else "Belum aktif", diag.accessibility)
             DiagRow("Aktivitas di display sekunder", if (diag.secondaryDisplay) "Tersedia" else "Tidak ada", diag.secondaryDisplay)
             DiagRow("Jumlah display", diag.displayCount.toString(), true)
             DiagRow("Android", diag.androidVersion, true)

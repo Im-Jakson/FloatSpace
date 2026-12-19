@@ -20,12 +20,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.LaunchableApp
 import com.floatspace.app.data.Prefs
+import com.floatspace.app.overlay.FloatService
 
 @Composable
 fun HomeScreen(
@@ -33,31 +41,24 @@ fun HomeScreen(
     apps: List<LaunchableApp>,
     diag: Diagnostics,
     onGoSetup: () -> Unit,
+    onAddApps: () -> Unit,
     onLaunch: (LaunchableApp) -> Unit,
 ) {
     val byPkg = remember(apps) { apps.associateBy { it.packageName } }
-    val recent = prefs.recents.mapNotNull { byPkg[it] }.take(4)
-    val favs = prefs.favorites.mapNotNull { byPkg[it] }.take(4)
-    val ready = diag.overlay && diag.freeform && diag.shizukuGranted
-    val badge = when { !diag.overlay -> "Atur"; !diag.shizukuGranted -> "Atur"; !diag.freeform -> "Cek"; else -> "Siap" }
+    val sideApps = prefs.sidebarApps.mapNotNull { byPkg[it] }
+    val ready = diag.overlay && diag.shizukuGranted
+    val badge = if (ready) "Siap" else "Atur"
     val detail = when {
         !diag.overlay -> "Izin tampil di atas aplikasi belum aktif"
         !diag.shizukuGranted -> "Shizuku belum aktif atau belum diberi izin"
-        !diag.freeform -> "Mode jendela bebas belum aktif di HP ini"
-        else -> "Izin, Shizuku, dan mode jendela bebas sudah aktif"
+        !diag.accessibility -> "Siap. Aktifkan Aksesibilitas agar sidebar tidak hilang"
+        else -> "Izin, Shizuku, dan Aksesibilitas sudah aktif"
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 110.dp),
     ) {
         ScreenTitle("FloatSpace")
-        GlassCard {
-            Text(
-                "Buka aplikasi favoritmu dalam jendela mengambang. Balas chat sambil lihat peta, atau nonton video sambil cek pesan, tanpa pindah-pindah layar.",
-                color = Muted, fontSize = 15.sp, lineHeight = 22.sp,
-            )
-        }
-        Spacer(Modifier.height(14.dp))
         GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -66,7 +67,7 @@ fun HomeScreen(
                 }
                 Badge(badge, ready)
             }
-            if (!ready) {
+            if (!ready || !diag.accessibility) {
                 Button(
                     onClick = onGoSetup,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -76,19 +77,42 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
-            SectionLabel("Terakhir dipakai")
-            AppRow(recent, "Belum ada. Buka aplikasi dari tab Aplikasi untuk memulai.", onLaunch)
-        }
-        Spacer(Modifier.height(14.dp))
-        GlassCard {
-            SectionLabel("Favorit")
-            AppRow(favs, "Belum ada. Ketuk bintang di tab Aplikasi.", onLaunch)
+            Text("Aplikasi sidebar (" + prefs.sidebarApps.size + ")", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(
+                if (prefs.sidebarOn) "Ketuk untuk membuka dalam jendela mengambang." else "Sidebar mati. Nyalakan di Setelan, lalu Sidebar.",
+                fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+            )
+            val cells: List<LaunchableApp?> = sideApps + listOf<LaunchableApp?>(null)
+            cells.chunked(4).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    rowItems.forEach { app ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                            if (app != null) {
+                                AppChip(app) { onLaunch(app) }
+                            } else {
+                                Column(
+                                    Modifier.width(68.dp).clip(RoundedCornerShape(14.dp)).clickable { onAddApps() },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("+", fontSize = 24.sp, color = Color.White) }
+                                    Text("Tambah", fontSize = 12.sp, color = Muted, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun AppRow(list: List<LaunchableApp>, empty: String, onLaunch: (LaunchableApp) -> Unit) {
+internal fun AppRow(list: List<LaunchableApp>, empty: String, onLaunch: (LaunchableApp) -> Unit) {
     if (list.isEmpty()) {
         Text(empty, color = Muted, fontSize = 14.sp)
     } else {

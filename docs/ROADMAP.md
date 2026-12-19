@@ -20,5 +20,3 @@
 - [ ] Titik notifikasi pada bubble
 - [ ] Pilihan bahasa
 - [ ] Rilis publik
-
-Created by: Jakson & Claude
