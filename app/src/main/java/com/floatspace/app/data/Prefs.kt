@@ -42,6 +42,10 @@ class Prefs(context: Context) {
         private set
     var sidebarSide by mutableStateOf(sp.getString(KEY_SIDEBAR_SIDE, "left") ?: "left")
         private set
+    var sidebarY by mutableStateOf(sp.getFloat(KEY_SIDEBAR_Y, 0.36f))
+        private set
+    var sidebarSize by mutableIntStateOf(sp.getInt(KEY_SIDEBAR_SIZE, 1))
+        private set
     var batteryManual by mutableStateOf(sp.getBoolean(KEY_BATT_MANUAL, false))
         private set
 
@@ -52,6 +56,8 @@ class Prefs(context: Context) {
 
     fun updateSidebarOn(v: Boolean) { sidebarOn = v; sp.edit().putBoolean(KEY_SIDEBAR_ON, v).apply() }
     fun updateSidebarSide(v: String) { sidebarSide = v; sp.edit().putString(KEY_SIDEBAR_SIDE, v).apply() }
+    fun updateSidebarY(v: Float) { sidebarY = v; sp.edit().putFloat(KEY_SIDEBAR_Y, v).apply() }
+    fun updateSidebarSize(v: Int) { sidebarSize = v; sp.edit().putInt(KEY_SIDEBAR_SIZE, v).apply() }
     fun updateBatteryManual(v: Boolean) { batteryManual = v; sp.edit().putBoolean(KEY_BATT_MANUAL, v).apply() }
 
     fun toggleFavorite(pkg: String) {
@@ -100,5 +106,7 @@ class Prefs(context: Context) {
         private const val KEY_SIDEBAR_ON = "sidebar_on"
         private const val KEY_SIDEBAR_SIDE = "sidebar_side"
         private const val KEY_BATT_MANUAL = "battery_manual"
+        private const val KEY_SIDEBAR_Y = "sidebar_y"
+        private const val KEY_SIDEBAR_SIZE = "sidebar_size"
     }
 }

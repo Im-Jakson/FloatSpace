@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.LaunchableApp
 import com.floatspace.app.data.Prefs
+import com.floatspace.app.overlay.FloatService
 
 @Composable
 fun HomeScreen(
@@ -37,7 +38,8 @@ fun HomeScreen(
 ) {
     val byPkg = remember(apps) { apps.associateBy { it.packageName } }
     val recent = prefs.recents.mapNotNull { byPkg[it] }.take(4)
-    val favs = prefs.favorites.mapNotNull { byPkg[it] }.take(4)
+    val sideApps = prefs.sidebarApps.mapNotNull { byPkg[it] }.take(4)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val ready = diag.overlay && diag.freeform && diag.shizukuGranted
     val badge = when { !diag.overlay -> "Atur"; !diag.shizukuGranted -> "Atur"; !diag.freeform -> "Cek"; else -> "Siap" }
     val detail = when {
@@ -81,8 +83,37 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
-            SectionLabel("Favorit")
-            AppRow(favs, "Belum ada. Ketuk bintang di tab Aplikasi.", onLaunch)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sidebar", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Garis di tepi layar untuk membuka aplikasi pilihan", fontSize = 13.sp, color = Muted)
+                }
+                FsSwitch(prefs.sidebarOn) { on ->
+                    if (on && !diag.overlay) {
+                        android.widget.Toast.makeText(context, "Aktifkan izin tampil di atas aplikasi lain dulu.", android.widget.Toast.LENGTH_LONG).show()
+                        onGoSetup()
+                    } else {
+                        prefs.updateSidebarOn(on)
+                        if (on) FloatService.start(context) else FloatService.stop(context)
+                    }
+                }
+            }
+            if (!diag.overlay) {
+                Text("Butuh izin tampil di atas aplikasi lain. Atur di Setup.", fontSize = 13.sp, color = WarnText, modifier = Modifier.padding(top = 10.dp))
+            }
+            SectionLabel("Posisi")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OptionPill("Kiri", prefs.sidebarSide == "left", Modifier.weight(1f)) { prefs.updateSidebarSide("left") }
+                OptionPill("Kanan", prefs.sidebarSide == "right", Modifier.weight(1f)) { prefs.updateSidebarSide("right") }
+            }
+            Text("Geser garis sidebar ke atas atau bawah untuk memindahkannya.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Text("Ukuran", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(listOf("Kecil", "Sedang", "Besar")[prefs.sidebarSize], color = Muted, fontSize = 14.sp)
+            }
+            ChoiceSlider(prefs.sidebarSize, listOf("Kecil", "Sedang", "Besar")) { prefs.updateSidebarSize(it) }
+            SectionLabel("Aplikasi di sidebar (" + prefs.sidebarApps.size + ")")
+            AppRow(sideApps, "Belum ada. Ketuk bintang pada aplikasi di tab Aplikasi.", onLaunch)
         }
     }
 }

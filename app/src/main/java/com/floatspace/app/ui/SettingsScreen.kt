@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.4.0-beta.1"
+const val VERSION_LABEL = "0.4.1-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -76,11 +76,6 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
                 if (pending == 0) "Semua langkah selesai" else "$pending langkah belum selesai",
                 badge = if (pending == 0) null else "Atur",
             ) { onNav(Screen.SETUP) }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(
-                Color(0xFF3F8F5B), Icons.Rounded.Menu, "Sidebar",
-                (if (prefs.sidebarOn) "Aktif, " else "Mati, ") + prefs.sidebarApps.size + " aplikasi",
-            ) { onNav(Screen.SIDEBAR) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
                 Color(0xFF8A4FD1), Icons.Rounded.RadioButtonUnchecked, "Bubble",

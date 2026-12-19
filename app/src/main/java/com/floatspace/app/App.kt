@@ -37,7 +37,6 @@ import com.floatspace.app.data.readDiagnostics
 import com.floatspace.app.launch.FloatLauncher
 import com.floatspace.app.data.Shizu
 import com.floatspace.app.overlay.FloatService
-import com.floatspace.app.ui.SidebarScreen
 import com.floatspace.app.ui.saveWallpaperCopy
 import com.floatspace.app.ui.Accent
 import com.floatspace.app.ui.AppBackground
@@ -59,7 +58,7 @@ fun FloatSpaceApp(resumeTick: Int) {
     val activity = context as ComponentActivity
     val prefs = remember { Prefs(context) }
     val apps = remember { loadApps(context) }
-    var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.SIDEBAR else Screen.HOME) }
+    var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.APPS else Screen.HOME) }
     var manualRefresh by remember { mutableIntStateOf(0) }
     val diag = remember(resumeTick, manualRefresh) { readDiagnostics(context) }
 
@@ -107,7 +106,6 @@ fun FloatSpaceApp(resumeTick: Int) {
                             .onFailure { Toast.makeText(context, "Tidak ada aplikasi galeri di HP ini.", Toast.LENGTH_LONG).show() }
                     })
                     Screen.BUBBLE -> BubbleScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
-                    Screen.SIDEBAR -> SidebarScreen(prefs, apps, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
                     Screen.SETUP -> SetupScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onRefresh = { manualRefresh++ })
                 }
                 TabBar(
