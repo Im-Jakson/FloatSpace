@@ -12,8 +12,8 @@ android {
         applicationId = "com.floatspace.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.5.2-beta.1"
+        versionCode = 9
+        versionName = "0.5.3-beta.1"
     }
 
     // Kunci tetap untuk build beta, supaya update bisa ditimpa tanpa hapus aplikasi lama.

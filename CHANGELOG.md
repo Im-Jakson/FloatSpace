@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.5.3-beta.1
+- Mode landscape: jendela jauh lebih besar (hampir setinggi layar) dan lebar minimal agar toolbar (termasuk tombol putar) tidak terpotong.
+- Kotak di sekitar pegangan resize dihapus total (bayangan jendela ditiadakan).
+- Sidebar tetap hidup saat FloatSpace dihapus dari recents: dihidupkan lagi otomatis, juga setelah HP restart atau aplikasi diperbarui.
+- Transparansi menu samping jadi slider 15-100%, berlaku untuk tab, kartu, dan tombol bulat.
+
 ## 0.5.2-beta.1
 - Game yang mewajibkan layar mendatar dibuka di jendela mendatar (16:9) walau HP tegak; aplikasi biasa tetap tegak. Tombol putar di toolbar untuk menukar bentuk jendela.
 - Saat HP diputar, jendela menjaga bentuknya dan menyesuaikan ukuran (tidak lagi dipaksa melebar).

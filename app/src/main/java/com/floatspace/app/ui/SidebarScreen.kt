@@ -72,9 +72,15 @@ fun SidebarScreen(prefs: Prefs, apps: List<LaunchableApp>, diag: Diagnostics, on
             ChoiceSlider(prefs.sidebarSize, listOf("Kecil", "Sedang", "Besar")) { prefs.updateSidebarSize(it) }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
                 Text("Transparansi menu samping", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-                Text(listOf("Pekat", "Sedang", "Bening")[prefs.sidebarAlpha.coerceIn(0, 2)], color = Muted, fontSize = 14.sp)
+                Text("" + prefs.sidebarOpacity + "%", color = Muted, fontSize = 14.sp)
             }
-            ChoiceSlider(prefs.sidebarAlpha.coerceIn(0, 2), listOf("Pekat", "Sedang", "Bening")) { prefs.updateSidebarAlpha(it) }
+            androidx.compose.material3.Slider(
+                value = prefs.sidebarOpacity.toFloat(),
+                onValueChange = { prefs.updateSidebarOpacity(it.toInt()) },
+                valueRange = 15f..100f,
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
+            )
+            Text("Makin kecil makin bening.", fontSize = 12.sp, color = Muted)
             SectionLabel("Aplikasi di sidebar (" + prefs.sidebarApps.size + ")")
             AppRow(sideApps, "Belum ada. Ketuk bintang pada aplikasi di tab Aplikasi.", onLaunch)
         }

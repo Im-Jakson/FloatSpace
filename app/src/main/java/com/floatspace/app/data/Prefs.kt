@@ -46,7 +46,7 @@ class Prefs(context: Context) {
         private set
     var sidebarSize by mutableIntStateOf(sp.getInt(KEY_SIDEBAR_SIZE, 1))
         private set
-    var sidebarAlpha by mutableIntStateOf(sp.getInt(KEY_SIDEBAR_ALPHA, 1))
+    var sidebarOpacity by mutableIntStateOf(sp.getInt(KEY_SIDEBAR_OPACITY, 85))
         private set
     var batteryManual by mutableStateOf(sp.getBoolean(KEY_BATT_MANUAL, false))
         private set
@@ -56,7 +56,7 @@ class Prefs(context: Context) {
         sp.edit().putString(KEY_SIDEBAR_APPS, sidebarApps.joinToString("|")).apply()
     }
 
-    fun updateSidebarAlpha(v: Int) { sidebarAlpha = v; sp.edit().putInt(KEY_SIDEBAR_ALPHA, v).apply() }
+    fun updateSidebarOpacity(v: Int) { sidebarOpacity = v; sp.edit().putInt(KEY_SIDEBAR_OPACITY, v).apply() }
     fun updateSidebarOn(v: Boolean) { sidebarOn = v; sp.edit().putBoolean(KEY_SIDEBAR_ON, v).apply() }
     fun updateSidebarSide(v: String) { sidebarSide = v; sp.edit().putString(KEY_SIDEBAR_SIDE, v).apply() }
     fun updateSidebarY(v: Float) { sidebarY = v; sp.edit().putFloat(KEY_SIDEBAR_Y, v).apply() }
@@ -111,6 +111,6 @@ class Prefs(context: Context) {
         private const val KEY_BATT_MANUAL = "battery_manual"
         private const val KEY_SIDEBAR_Y = "sidebar_y"
         private const val KEY_SIDEBAR_SIZE = "sidebar_size"
-        private const val KEY_SIDEBAR_ALPHA = "sidebar_alpha"
+        private const val KEY_SIDEBAR_OPACITY = "sidebar_opacity"
     }
 }

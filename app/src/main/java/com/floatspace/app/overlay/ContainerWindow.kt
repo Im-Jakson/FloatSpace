@@ -130,7 +130,6 @@ class ContainerWindow(
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, radius) }
             }
-            elevation = dp(8).toFloat()
         }
         val tv = TextureView(ctx).apply { isOpaque = false }
         texture = tv
@@ -195,10 +194,10 @@ class ContainerWindow(
 
         // pegangan ukuran: sudut kanan bawah + tepi kanan + tepi bawah (di atas kartu, elevasi lebih tinggi)
         val z = dp(16).toFloat()
-        val edgeR = View(ctx).apply { elevation = z }
+        val edgeR = View(ctx)
         rootView.addView(edgeR, FrameLayout.LayoutParams(dp(18), -1, Gravity.END).apply { topMargin = handleH + dp(30); bottomMargin = dp(40) })
         edgeR.setOnTouchListener(ResizeTouch(true, false))
-        val edgeB = View(ctx).apply { elevation = z }
+        val edgeB = View(ctx)
         rootView.addView(edgeB, FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM).apply { marginEnd = dp(40) ; marginStart = dp(30) })
         edgeB.setOnTouchListener(ResizeTouch(false, true))
         val grip = object : View(ctx) {
@@ -211,7 +210,7 @@ class ContainerWindow(
                 c.drawLine(w * 0.35f, h * 0.9f, w * 0.9f, h * 0.35f, pt)
                 c.drawLine(w * 0.6f, h * 0.9f, w * 0.9f, h * 0.6f, pt)
             }
-        }.apply { elevation = z }
+        }
         rootView.addView(grip, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(4), dp(4)) })
         grip.setOnTouchListener(ResizeTouch(true, true))
 
@@ -398,7 +397,7 @@ class ContainerWindow(
                 MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sw = p.width; sh = p.height }
                 MotionEvent.ACTION_MOVE -> {
                     val sc = screen()
-                    if (horiz) p.width = (sw + e.rawX - dx).toInt().let { max(min(dp(200), sc.x), min(it, sc.x)) }
+                    if (horiz) p.width = (sw + e.rawX - dx).toInt().let { max(min(dp(236), sc.x), min(it, sc.x)) }
                     if (vert) p.height = (sh + e.rawY - dy).toInt().let { max(min(handleH + dp(220), sc.y), min(it, sc.y)) }
                     runCatching { wm.updateViewLayout(r, p) }
                 }

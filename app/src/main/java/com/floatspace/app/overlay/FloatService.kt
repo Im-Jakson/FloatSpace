@@ -69,6 +69,7 @@ class FloatService : Service() {
     private var panelView: View? = null
     private var targetView: View? = null
     private var pendingOpens = 0
+    private var stopping = false
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         main.post { renderSidebar(); maybeStop() }
@@ -121,6 +122,7 @@ class FloatService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stopping = true
                 Prefs(this).updateSidebarOn(false)
                 teardown()
                 stopSelf()
@@ -132,7 +134,17 @@ class FloatService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        FloatLog.add("Aplikasi dihapus dari recents, sidebar dijaga tetap hidup")
+        if (Prefs(this).sidebarOn) {
+            runCatching { startForegroundService(Intent(this, FloatService::class.java)) }
+            RestartReceiver.schedule(this, 1500)
+        }
+    }
+
     override fun onDestroy() {
+        if (!stopping && Prefs(this).sidebarOn) RestartReceiver.schedule(this, 1500)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         teardown()
         poller.shutdownNow()
@@ -173,6 +185,9 @@ class FloatService : Service() {
     }
 
     // ---------------------------------------------------------------- util
+
+    /** Persen keburaman (15-100) jadi byte alfa 0-255. */
+    private fun opacityByte(pct: Int, scale: Float): Int = (pct.coerceIn(15, 100) * 2.55f * scale).toInt().coerceIn(0, 255)
 
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
@@ -254,7 +269,7 @@ class FloatService : Service() {
         val tab = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 cornerRadii = tabRadii
-                setColor(Color.parseColor(intArrayOf(0xF2, 0xB8, 0x70)[Prefs(this@FloatService).sidebarAlpha.coerceIn(0, 2)].let { String.format("#%02X222733", it) }))
+                setColor(Color.parseColor(String.format("#%02X222733", opacityByte(Prefs(this@FloatService).sidebarOpacity, 0.8f))))
                 setStroke(dp(1), Color.parseColor("#33FFFFFF"))
             }
         }
@@ -341,7 +356,7 @@ class FloatService : Service() {
                 setOnClickListener { onClick() }
             }
             val disc = FrameLayout(this).apply {
-                background = shape(Color.parseColor("#2B313D"), 0f, oval = true)
+                background = shape(Color.parseColor(String.format("#%02X2B313D", opacityByte(p.sidebarOpacity, 1f))), 0f, oval = true)
                 clipToOutline = true
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
@@ -395,7 +410,7 @@ class FloatService : Service() {
         val root = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            background = shape(Color.parseColor(String.format("#%02X191D26", intArrayOf(0xF2, 0xB8, 0x70)[p.sidebarAlpha.coerceIn(0, 2)])), r, dp(1), Color.parseColor("#33FFFFFF"))
+            background = shape(Color.parseColor(String.format("#%02X191D26", opacityByte(p.sidebarOpacity, 1f))), r, dp(1), Color.parseColor("#33FFFFFF"))
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
@@ -501,16 +516,17 @@ class FloatService : Service() {
         val phoneLand = sc.x > sc.y
         val aspect = if (win) 16f / 9f else 0.62f
         val fh = when {
-            phoneLand -> floatArrayOf(0.62f, 0.72f, 0.84f)
+            phoneLand -> floatArrayOf(0.70f, 0.80f, 0.88f)
             win -> floatArrayOf(0.26f, 0.30f, 0.34f)
             else -> floatArrayOf(0.46f, 0.58f, 0.70f)
         }[size]
         var h = (sc.y * fh).toInt()
         var w = (h * aspect).toInt()
         val maxW = (sc.x * 0.94f).toInt()
-        val maxH = sc.y - dp(120)
+        val maxH = if (phoneLand) sc.y - dp(60) else sc.y - dp(120)
         if (w > maxW) { w = maxW; h = (w / aspect).toInt() }
         if (h > maxH) { h = maxH; w = (h * aspect).toInt() }
+        if (w < dp(236)) w = min(dp(236), maxW)
         val off = (index % 4) * dp(28)
         val x = ((sc.x - w) / 2 + off).coerceIn(0, max(0, sc.x - w))
         val y0 = if (phoneLand) dp(30) else (sc.y * 0.08f).toInt() + dp(40)
