@@ -1,5 +1,13 @@
 # Catatan perubahan
 
+## 0.4.1-beta.1
+- Perbaikan utama: perintah Shizuku gagal dengan "process hasn't exited", sehingga jendela tidak terdeteksi.
+- Sidebar dipindah ke Menu Utama (aktif/mati, posisi, ukuran). Menu Sidebar di Setelan dihapus.
+- Tab Aplikasi: filter Favorit diganti Sidebar; ketuk bintang untuk menaruh aplikasi di sidebar.
+- Sidebar gaya baru: handle dengan area sentuh lebar, bisa digeser ke atas atau bawah, panel menempel di tepi dengan ikon dan nama, ukuran kecil/sedang/besar.
+- Jendela gaya Samsung: handle pil di atas jendela (geser untuk memindah, ketuk untuk toolbar minimalkan, layar penuh, tutup).
+- Jendela yang diminimalkan atau ditutup lewat tombol sistem dipantau: bubble muncul saat diminimalkan, overlay hilang saat ditutup.
+
 ## 0.4.0-beta.1
 - Jendela mengambang sungguhan lewat Shizuku: aplikasi dibuka dalam mode freeform, posisi dan ukuran diatur FloatSpace.
 - Sidebar di tepi layar (kiri atau kanan) berisi aplikasi pilihan. Ketuk aplikasi untuk membuka jendela mengambang.
