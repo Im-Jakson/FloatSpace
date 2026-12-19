@@ -457,39 +457,6 @@ class FloatService : Service() {
         }.getOrDefault(pkg)
         val s = Session(pkg, label, component)
         openContainer(s)
-        return
-        s.bounds = initialBounds(sessions.size)
-        pendingOpens++
-        io.execute {
-            Shizu.exec("am start -n $component --windowingMode 5")
-            val task = waitForTask(pkg)
-            if (task == null) {
-                FloatLog.add("Jendela $pkg tidak ditemukan di daftar tugas")
-                main.post {
-                    pendingOpens--
-                    toast("Aplikasi dibuka tapi jendelanya tidak terdeteksi. Lihat Log di Setup.")
-                    maybeStop()
-                }
-                return@execute
-            }
-            if (task.mode != null && task.mode != "freeform") {
-                FloatLog.add("Mode jendela = ${task.mode}, bukan freeform")
-                main.post {
-                    pendingOpens--
-                    toast("Aplikasi terbuka, tapi bukan jendela mengambang (mode ${task.mode}). Cek langkah mode jendela bebas di Setup.")
-                    maybeStop()
-                }
-                return@execute
-            }
-            s.taskId = task.id
-            applyBounds(s, s.bounds)
-            main.post {
-                pendingOpens--
-                touch(s)
-                sessions.add(s)
-                addOverlays(s)
-            }
-        }
     }
 
     private val containerListener = object : ContainerWindow.Listener {
