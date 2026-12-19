@@ -47,6 +47,13 @@ private class ToolIcon(context: Context, private val kind: Int) : View(context) 
         val r = min(w, h) * 0.22f
         when (kind) {
             0 -> c.drawPath(Path().apply { moveTo(cx + r * 0.5f, cy - r); lineTo(cx - r * 0.6f, cy); lineTo(cx + r * 0.5f, cy + r) }, paint)
+            4 -> {
+                c.drawArc(cx - r, cy - r, cx + r, cy + r, 30f, 280f, false, paint)
+                val px = cx + r * 0.87f
+                val py = cy + r * 0.5f
+                c.drawLine(px, py, px + r * 0.6f, py - r * 0.1f, paint)
+                c.drawLine(px, py, px + r * 0.05f, py - r * 0.65f, paint)
+            }
             1 -> c.drawLine(cx - r, cy + r * 0.6f, cx + r, cy + r * 0.6f, paint)
             2 -> c.drawRoundRect(cx - r, cy - r, cx + r, cy + r, r * 0.3f, r * 0.3f, paint)
             else -> {
@@ -73,6 +80,7 @@ class ContainerWindow(
 ) {
     interface Listener {
         fun onMinimize(w: ContainerWindow)
+        fun onRotate(w: ContainerWindow)
         fun onFullscreen(w: ContainerWindow)
         fun onClose(w: ContainerWindow)
         fun onFailed(w: ContainerWindow, reason: String)
@@ -80,6 +88,7 @@ class ContainerWindow(
 
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
+    private fun dp(v: Float) = v * density
     private val handleH = dp(40)
     private val radius = dp(18).toFloat()
 
@@ -174,6 +183,7 @@ class ContainerWindow(
                 addView(b, LinearLayout.LayoutParams(dp(44), dp(34)))
             }
             btn(0) { back() }
+            btn(4) { listener.onRotate(this@ContainerWindow) }
             btn(1) { listener.onMinimize(this@ContainerWindow) }
             btn(2) { listener.onFullscreen(this@ContainerWindow) }
             btn(3) { listener.onClose(this@ContainerWindow) }
@@ -193,15 +203,15 @@ class ContainerWindow(
         edgeB.setOnTouchListener(ResizeTouch(false, true))
         val grip = object : View(ctx) {
             private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#DDFFFFFF"); style = Paint.Style.STROKE
-                strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND
+                color = Color.parseColor("#B3FFFFFF"); style = Paint.Style.STROKE
+                strokeWidth = dp(1.6f); strokeCap = Paint.Cap.ROUND
             }
             override fun onDraw(c: Canvas) {
                 val w = width.toFloat(); val h = height.toFloat()
                 c.drawLine(w * 0.35f, h * 0.9f, w * 0.9f, h * 0.35f, pt)
                 c.drawLine(w * 0.6f, h * 0.9f, w * 0.9f, h * 0.6f, pt)
             }
-        }.apply { elevation = z; background = shape(Color.parseColor("#66000000"), dp(10).toFloat()) }
+        }.apply { elevation = z }
         rootView.addView(grip, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(4), dp(4)) })
         grip.setOnTouchListener(ResizeTouch(true, true))
 

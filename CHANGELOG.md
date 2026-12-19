@@ -1,5 +1,12 @@
 # Catatan perubahan
 
+## 0.5.2-beta.1
+- Game yang mewajibkan layar mendatar dibuka di jendela mendatar (16:9) walau HP tegak; aplikasi biasa tetap tegak. Tombol putar di toolbar untuk menukar bentuk jendela.
+- Saat HP diputar, jendela menjaga bentuknya dan menyesuaikan ukuran (tidak lagi dipaksa melebar).
+- Menu Sidebar pindah ke Setelan.
+- Pegangan resize lebih bersih (kotak gelap di sekitarnya dihapus).
+- Tentang: tulisan kredit dan tautan GitHub dihapus.
+
 ## 0.5.1-beta.1
 - Layar diputar (landscape/portrait): jendela, sidebar, dan bubble menyesuaikan ukuran layar, layar virtual ikut di-resize.
 - Resize langsung: pegangan sudut kanan bawah kini terlihat, plus tepi kanan dan tepi bawah bisa ditarik.
@@ -42,5 +49,3 @@
 
 ## 0.2.0-preview
 - Pratinjau awal: daftar aplikasi, favorit, riwayat, dan diagnostik perangkat.
-
-Created by: Jakson & Claude

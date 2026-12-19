@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.5.1-beta.1"
+const val VERSION_LABEL = "0.5.2-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -77,6 +77,8 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
                 badge = if (pending == 0) null else "Atur",
             ) { onNav(Screen.SETUP) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(Color(0xFF3F7DD8), Icons.Rounded.Menu, "Sidebar", if (prefs.sidebarOn) "Aktif, " + prefs.sidebarApps.size + " aplikasi" else "Mati") { onNav(Screen.SIDEBAR) }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
                 Color(0xFF8A4FD1), Icons.Rounded.RadioButtonUnchecked, "Bubble",
                 (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
@@ -102,9 +104,7 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             text = {
                 Column {
                     Text("Versi beta untuk menguji jendela mengambang di berbagai HP. Hasil bisa beda tiap merek dan versi Android.")
-                    TextButton(onClick = { openLink(context, GITHUB_URL) }) { Text("GitHub: Im-Jakson/FloatSpace") }
                     TextButton(onClick = { openLink(context, SAWERIA_URL) }) { Text("Traktir aku (Saweria)") }
-                    Text("Created by: Jakson & Claude", fontSize = 13.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { about = false }) { Text("Tutup") } },

@@ -76,50 +76,11 @@ fun HomeScreen(
                 ) { Text("Buka Setup", fontWeight = FontWeight.SemiBold) }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Sidebar", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Text("Garis di tepi layar untuk membuka aplikasi pilihan", fontSize = 13.sp, color = Muted)
-                }
-                FsSwitch(prefs.sidebarOn) { on ->
-                    if (on && !diag.overlay) {
-                        android.widget.Toast.makeText(context, "Aktifkan izin tampil di atas aplikasi lain dulu.", android.widget.Toast.LENGTH_LONG).show()
-                        onGoSetup()
-                    } else {
-                        prefs.updateSidebarOn(on)
-                        if (on) FloatService.start(context) else FloatService.stop(context)
-                    }
-                }
-            }
-            if (!diag.overlay) {
-                Text("Butuh izin tampil di atas aplikasi lain. Atur di Setup.", fontSize = 13.sp, color = WarnText, modifier = Modifier.padding(top = 10.dp))
-            }
-            SectionLabel("Posisi")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OptionPill("Kiri", prefs.sidebarSide == "left", Modifier.weight(1f)) { prefs.updateSidebarSide("left") }
-                OptionPill("Kanan", prefs.sidebarSide == "right", Modifier.weight(1f)) { prefs.updateSidebarSide("right") }
-            }
-            Text("Geser garis sidebar ke atas atau bawah untuk memindahkannya.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Text("Ukuran", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-                Text(listOf("Kecil", "Sedang", "Besar")[prefs.sidebarSize], color = Muted, fontSize = 14.sp)
-            }
-            ChoiceSlider(prefs.sidebarSize, listOf("Kecil", "Sedang", "Besar")) { prefs.updateSidebarSize(it) }
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                Text("Transparansi menu samping", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-                Text(listOf("Pekat", "Sedang", "Bening")[prefs.sidebarAlpha.coerceIn(0, 2)], color = Muted, fontSize = 14.sp)
-            }
-            ChoiceSlider(prefs.sidebarAlpha.coerceIn(0, 2), listOf("Pekat", "Sedang", "Bening")) { prefs.updateSidebarAlpha(it) }
-            SectionLabel("Aplikasi di sidebar (" + prefs.sidebarApps.size + ")")
-            AppRow(sideApps, "Belum ada. Ketuk bintang pada aplikasi di tab Aplikasi.", onLaunch)
-        }
     }
 }
 
 @Composable
-private fun AppRow(list: List<LaunchableApp>, empty: String, onLaunch: (LaunchableApp) -> Unit) {
+internal fun AppRow(list: List<LaunchableApp>, empty: String, onLaunch: (LaunchableApp) -> Unit) {
     if (list.isEmpty()) {
         Text(empty, color = Muted, fontSize = 14.sp)
     } else {

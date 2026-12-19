@@ -111,6 +111,7 @@ fun FloatSpaceApp(resumeTick: Int) {
                         runCatching { picker.launch(Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)) }
                             .onFailure { Toast.makeText(context, "Tidak ada aplikasi galeri di HP ini.", Toast.LENGTH_LONG).show() }
                     })
+                    Screen.SIDEBAR -> com.floatspace.app.ui.SidebarScreen(prefs, apps, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP }, onLaunch = { launchApp(it) })
                     Screen.BUBBLE -> BubbleScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
                     Screen.SETUP -> SetupScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onRefresh = { manualRefresh++ })
                 }

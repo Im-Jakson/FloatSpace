@@ -92,6 +92,7 @@ class FloatService : Service() {
         var pending: Rect? = null
         var resizing = false
         var cw: ContainerWindow? = null
+        var landscape = false
     }
 
     private data class TaskBlock(val id: Int, val mode: String?, val visible: Boolean?, val text: String, val bounds: Rect?)
@@ -463,6 +464,12 @@ class FloatService : Service() {
         private fun find(w: ContainerWindow) = sessions.firstOrNull { it.cw === w }
         override fun onMinimize(w: ContainerWindow) { find(w)?.let { minimize(it) } }
         override fun onClose(w: ContainerWindow) { find(w)?.let { close(it) } }
+        override fun onRotate(w: ContainerWindow) {
+            val s = find(w) ?: return
+            s.landscape = !s.landscape
+            val r = fit(screen(), sessions.indexOf(s), s.landscape)
+            w.refit(r.left, r.top, r.width(), r.height())
+        }
         override fun onFullscreen(w: ContainerWindow) {
             val s = find(w) ?: return
             w.close()
@@ -482,20 +489,38 @@ class FloatService : Service() {
         }
     }
 
-    /** Ukuran dan posisi isi jendela (piksel) menurut ukuran layar dan orientasi. */
-    private fun fit(sc: Point, index: Int): Rect {
+    /** Aplikasi yang mewajibkan layar mendatar (umumnya game). */
+    private fun needsLandscape(component: String): Boolean = runCatching {
+        val cn = android.content.ComponentName.unflattenFromString(component)!!
+        packageManager.getActivityInfo(cn, 0).screenOrientation in intArrayOf(0, 6, 8, 11)
+    }.getOrDefault(false)
+
+    /** Ukuran dan posisi isi jendela (piksel). Jendela mendatar untuk game, tegak untuk aplikasi biasa. */
+    private fun fit(sc: Point, index: Int, win: Boolean): Rect {
         val size = Prefs(this).windowSize.coerceIn(0, 2)
-        val landscape = sc.x > sc.y
-        val w = if (landscape) (sc.x * floatArrayOf(0.5f, 0.6f, 0.7f)[size]).toInt() else (sc.x * floatArrayOf(0.66f, 0.78f, 0.9f)[size]).toInt()
-        val h = if (landscape) (sc.y * floatArrayOf(0.62f, 0.72f, 0.82f)[size]).toInt() - dp(40) else (sc.y * floatArrayOf(0.46f, 0.58f, 0.7f)[size]).toInt()
+        val phoneLand = sc.x > sc.y
+        val aspect = if (win) 16f / 9f else 0.62f
+        val fh = when {
+            phoneLand -> floatArrayOf(0.62f, 0.72f, 0.84f)
+            win -> floatArrayOf(0.26f, 0.30f, 0.34f)
+            else -> floatArrayOf(0.46f, 0.58f, 0.70f)
+        }[size]
+        var h = (sc.y * fh).toInt()
+        var w = (h * aspect).toInt()
+        val maxW = (sc.x * 0.94f).toInt()
+        val maxH = sc.y - dp(120)
+        if (w > maxW) { w = maxW; h = (w / aspect).toInt() }
+        if (h > maxH) { h = maxH; w = (h * aspect).toInt() }
         val off = (index % 4) * dp(28)
         val x = ((sc.x - w) / 2 + off).coerceIn(0, max(0, sc.x - w))
-        val y = if (landscape) dp(30) + off else (sc.y * 0.08f).toInt() + dp(40) + off
+        val y0 = if (phoneLand) dp(30) else (sc.y * 0.08f).toInt() + dp(40)
+        val y = (y0 + off).coerceIn(0, max(0, sc.y - h - dp(60)))
         return Rect(x, y, x + w, y + h)
     }
 
     private fun openContainer(s: Session) {
-        val r = fit(screen(), sessions.size)
+        s.landscape = needsLandscape(s.component)
+        val r = fit(screen(), sessions.size, s.landscape)
         val cw = ContainerWindow(this, wm, main, io, s.pkg, s.component, containerListener)
         s.cw = cw
         FloatLog.add("Buka ${s.pkg} dalam kontainer ${r.width()}x${r.height()}")
@@ -515,7 +540,7 @@ class FloatService : Service() {
             renderSidebar()
             hidePanel()
             sessions.forEachIndexed { i, s ->
-                val r = fit(sc, i)
+                val r = fit(sc, i, s.landscape)
                 s.cw?.refit(r.left, r.top, r.width(), r.height())
                 if (s.bubble != null) { removeBubble(s); addBubble(s) }
             }
