@@ -183,14 +183,27 @@ class ContainerWindow(
         rootView.addView(handle, FrameLayout.LayoutParams(-1, handleH, Gravity.TOP))
         handle.setOnTouchListener(DragTouch())
 
-        // pegangan ukuran
-        val grip = View(ctx).apply {
-            background = shape(Color.parseColor("#88FFFFFF"), dp(4).toFloat())
-            alpha = 0.75f
-        }
-        val gp = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(6), dp(6)) }
-        rootView.addView(grip, gp)
-        grip.setOnTouchListener(ResizeTouch())
+        // pegangan ukuran: sudut kanan bawah + tepi kanan + tepi bawah (di atas kartu, elevasi lebih tinggi)
+        val z = dp(16).toFloat()
+        val edgeR = View(ctx).apply { elevation = z }
+        rootView.addView(edgeR, FrameLayout.LayoutParams(dp(18), -1, Gravity.END).apply { topMargin = handleH + dp(30); bottomMargin = dp(40) })
+        edgeR.setOnTouchListener(ResizeTouch(true, false))
+        val edgeB = View(ctx).apply { elevation = z }
+        rootView.addView(edgeB, FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM).apply { marginEnd = dp(40) ; marginStart = dp(30) })
+        edgeB.setOnTouchListener(ResizeTouch(false, true))
+        val grip = object : View(ctx) {
+            private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#DDFFFFFF"); style = Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND
+            }
+            override fun onDraw(c: Canvas) {
+                val w = width.toFloat(); val h = height.toFloat()
+                c.drawLine(w * 0.35f, h * 0.9f, w * 0.9f, h * 0.35f, pt)
+                c.drawLine(w * 0.6f, h * 0.9f, w * 0.9f, h * 0.6f, pt)
+            }
+        }.apply { elevation = z; background = shape(Color.parseColor("#66000000"), dp(10).toFloat()) }
+        rootView.addView(grip, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(4), dp(4)) })
+        grip.setOnTouchListener(ResizeTouch(true, true))
 
         val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -207,9 +220,39 @@ class ContainerWindow(
         }
         lp = params
         root = rootView
-        return runCatching { wm.addView(rootView, params) }.onFailure {
+        val ok = runCatching { wm.addView(rootView, params) }.onFailure {
             FloatLog.add("Jendela kontainer gagal ditambahkan: " + it.javaClass.simpleName)
         }.isSuccess
+        if (ok) popIn(rootView)
+        return ok
+    }
+
+    private fun popIn(v: View) {
+        v.pivotX = (lp?.width ?: 0) / 2f
+        v.pivotY = 0f
+        v.alpha = 0f; v.scaleX = 0.88f; v.scaleY = 0.88f
+        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+    }
+
+    /** Muat ulang ukuran dan posisi (misalnya setelah layar diputar). */
+    fun refit(x: Int, y: Int, contentW: Int, contentH: Int) {
+        val p = lp ?: return
+        val r = root ?: return
+        p.width = contentW
+        p.height = contentH + handleH
+        p.x = if (offscreen) screen().x + dp(60) else x
+        p.y = y
+        savedX = x; savedY = y
+        runCatching { wm.updateViewLayout(r, p) }
+    }
+
+    /** Tutup dengan animasi singkat. */
+    fun close() {
+        val r = root
+        if (closed || r == null) { release(); return }
+        r.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(150)
+            .withEndAction { release() }.start()
     }
 
     private fun startDisplay(sf: Surface, w: Int, h: Int) {
@@ -268,9 +311,13 @@ class ContainerWindow(
         if (offscreen) return
         hideToolbar()
         savedX = p.x; savedY = p.y
-        p.x = screen().x + dp(60)
         offscreen = true
-        runCatching { wm.updateViewLayout(r, p) }
+        r.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(150).withEndAction {
+            if (offscreen) {
+                p.x = screen().x + dp(60)
+                runCatching { wm.updateViewLayout(r, p) }
+            }
+        }.start()
     }
 
     fun moveBack() {
@@ -279,7 +326,9 @@ class ContainerWindow(
         if (!offscreen) return
         p.x = savedX; p.y = savedY
         offscreen = false
+        r.animate().cancel()
         runCatching { wm.updateViewLayout(r, p) }
+        popIn(r)
     }
 
     fun release() {
@@ -326,7 +375,7 @@ class ContainerWindow(
         }
     }
 
-    private inner class ResizeTouch : View.OnTouchListener {
+    private inner class ResizeTouch(private val horiz: Boolean, private val vert: Boolean) : View.OnTouchListener {
         private var dx = 0f
         private var dy = 0f
         private var sw = 0
@@ -339,8 +388,8 @@ class ContainerWindow(
                 MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sw = p.width; sh = p.height }
                 MotionEvent.ACTION_MOVE -> {
                     val sc = screen()
-                    p.width = (sw + e.rawX - dx).toInt().coerceIn(dp(220), sc.x)
-                    p.height = (sh + e.rawY - dy).toInt().coerceIn(handleH + dp(260), sc.y)
+                    if (horiz) p.width = (sw + e.rawX - dx).toInt().let { max(min(dp(200), sc.x), min(it, sc.x)) }
+                    if (vert) p.height = (sh + e.rawY - dy).toInt().let { max(min(handleH + dp(220), sc.y), min(it, sc.y)) }
                     runCatching { wm.updateViewLayout(r, p) }
                 }
             }

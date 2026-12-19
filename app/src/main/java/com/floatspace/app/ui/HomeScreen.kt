@@ -78,11 +78,6 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
-            SectionLabel("Terakhir dipakai")
-            AppRow(recent, "Belum ada. Buka aplikasi dari tab Aplikasi untuk memulai.", onLaunch)
-        }
-        Spacer(Modifier.height(14.dp))
-        GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Sidebar", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -112,6 +107,11 @@ fun HomeScreen(
                 Text(listOf("Kecil", "Sedang", "Besar")[prefs.sidebarSize], color = Muted, fontSize = 14.sp)
             }
             ChoiceSlider(prefs.sidebarSize, listOf("Kecil", "Sedang", "Besar")) { prefs.updateSidebarSize(it) }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Text("Transparansi menu samping", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(listOf("Pekat", "Sedang", "Bening")[prefs.sidebarAlpha.coerceIn(0, 2)], color = Muted, fontSize = 14.sp)
+            }
+            ChoiceSlider(prefs.sidebarAlpha.coerceIn(0, 2), listOf("Pekat", "Sedang", "Bening")) { prefs.updateSidebarAlpha(it) }
             SectionLabel("Aplikasi di sidebar (" + prefs.sidebarApps.size + ")")
             AppRow(sideApps, "Belum ada. Ketuk bintang pada aplikasi di tab Aplikasi.", onLaunch)
         }

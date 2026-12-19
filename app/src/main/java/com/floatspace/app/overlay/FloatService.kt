@@ -253,7 +253,7 @@ class FloatService : Service() {
         val tab = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 cornerRadii = tabRadii
-                setColor(Color.parseColor("#B3222733"))
+                setColor(Color.parseColor(intArrayOf(0xF2, 0xB8, 0x70)[Prefs(this@FloatService).sidebarAlpha.coerceIn(0, 2)].let { String.format("#%02X222733", it) }))
                 setStroke(dp(1), Color.parseColor("#33FFFFFF"))
             }
         }
@@ -394,7 +394,7 @@ class FloatService : Service() {
         val root = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            background = shape(Color.parseColor("#F2191D26"), r, dp(1), Color.parseColor("#33FFFFFF"))
+            background = shape(Color.parseColor(String.format("#%02X191D26", intArrayOf(0xF2, 0xB8, 0x70)[p.sidebarAlpha.coerceIn(0, 2)])), r, dp(1), Color.parseColor("#33FFFFFF"))
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
@@ -456,10 +456,8 @@ class FloatService : Service() {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg)
         val s = Session(pkg, label, component)
-        if (Prefs(this).windowMode == "container") {
-            openContainer(s)
-            return
-        }
+        openContainer(s)
+        return
         s.bounds = initialBounds(sessions.size)
         pendingOpens++
         io.execute {
@@ -500,7 +498,7 @@ class FloatService : Service() {
         override fun onClose(w: ContainerWindow) { find(w)?.let { close(it) } }
         override fun onFullscreen(w: ContainerWindow) {
             val s = find(w) ?: return
-            w.release()
+            w.close()
             sessions.remove(s)
             io.execute {
                 Thread.sleep(500)
@@ -517,23 +515,44 @@ class FloatService : Service() {
         }
     }
 
-    private fun openContainer(s: Session) {
-        val sc = screen()
+    /** Ukuran dan posisi isi jendela (piksel) menurut ukuran layar dan orientasi. */
+    private fun fit(sc: Point, index: Int): Rect {
         val size = Prefs(this).windowSize.coerceIn(0, 2)
-        val w = (sc.x * floatArrayOf(0.66f, 0.78f, 0.9f)[size]).toInt()
-        val h = (sc.y * floatArrayOf(0.46f, 0.58f, 0.7f)[size]).toInt()
-        val off = (sessions.size % 4) * dp(28)
+        val landscape = sc.x > sc.y
+        val w = if (landscape) (sc.x * floatArrayOf(0.5f, 0.6f, 0.7f)[size]).toInt() else (sc.x * floatArrayOf(0.66f, 0.78f, 0.9f)[size]).toInt()
+        val h = if (landscape) (sc.y * floatArrayOf(0.62f, 0.72f, 0.82f)[size]).toInt() - dp(40) else (sc.y * floatArrayOf(0.46f, 0.58f, 0.7f)[size]).toInt()
+        val off = (index % 4) * dp(28)
         val x = ((sc.x - w) / 2 + off).coerceIn(0, max(0, sc.x - w))
-        val y = (sc.y * 0.08f).toInt() + dp(40) + off
+        val y = if (landscape) dp(30) + off else (sc.y * 0.08f).toInt() + dp(40) + off
+        return Rect(x, y, x + w, y + h)
+    }
+
+    private fun openContainer(s: Session) {
+        val r = fit(screen(), sessions.size)
         val cw = ContainerWindow(this, wm, main, io, s.pkg, s.component, containerListener)
         s.cw = cw
-        FloatLog.add("Buka ${s.pkg} dalam kontainer ${w}x$h")
-        if (cw.show(w, h, x, y)) {
+        FloatLog.add("Buka ${s.pkg} dalam kontainer ${r.width()}x${r.height()}")
+        if (cw.show(r.width(), r.height(), r.left, r.top)) {
             touch(s)
             sessions.add(s)
         } else {
             toast("Jendela kontainer tidak bisa ditampilkan. Pastikan izin tampil di atas aplikasi lain aktif.")
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        main.postDelayed({
+            val sc = screen()
+            FloatLog.add("Layar berubah: ${sc.x}x${sc.y}")
+            renderSidebar()
+            hidePanel()
+            sessions.forEachIndexed { i, s ->
+                val r = fit(sc, i)
+                s.cw?.refit(r.left, r.top, r.width(), r.height())
+                if (s.bubble != null) { removeBubble(s); addBubble(s) }
+            }
+        }, 250)
     }
 
     private fun waitForTask(pkg: String): TaskBlock? {
@@ -858,7 +877,7 @@ class FloatService : Service() {
     }
 
     private fun close(s: Session) {
-        s.cw?.release()
+        s.cw?.close()
         removeOverlays(s)
         removeBubble(s)
         sessions.remove(s)
@@ -893,7 +912,12 @@ class FloatService : Service() {
         val index = sessions.count { it.bubble != null }
         val lp = overlayLp(size, size, sc.x - size - dp(8), dp(140) + index * (size + dp(12)))
         view.setOnTouchListener(BubbleTouch(s, lp, size, p.snapToEdge))
-        if (addView(view, lp)) s.bubble = view
+        if (addView(view, lp)) {
+            s.bubble = view
+            view.scaleX = 0.3f; view.scaleY = 0.3f; view.alpha = 0f
+            view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+        }
     }
 
     private inner class BubbleTouch(

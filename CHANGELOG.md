@@ -1,5 +1,12 @@
 # Catatan perubahan
 
+## 0.5.1-beta.1
+- Layar diputar (landscape/portrait): jendela, sidebar, dan bubble menyesuaikan ukuran layar, layar virtual ikut di-resize.
+- Resize langsung: pegangan sudut kanan bawah kini terlihat, plus tepi kanan dan tepi bawah bisa ditarik.
+- Menu "Mode jendela" dihapus; jendela selalu memakai kontainer.
+- Menu Utama: kartu "Terakhir dipakai" dihapus, Sidebar naik; tambah pengaturan transparansi menu samping.
+- Animasi ringan: jendela muncul/tutup/minimalkan, bubble muncul dengan efek pantul.
+
 ## 0.5.0-beta.1
 - Mode jendela baru "Kontainer": aplikasi berjalan di layar virtual (Shizuku) dan digambar FloatSpace sendiri di jendela bersudut bulat, tanpa tombol sistem (back, minimal, kotak, silang). Handle untuk memindah, toolbar (kembali, minimalkan, layar penuh, tutup), pegangan ubah ukuran, bubble saat diminimalkan, tarik bubble ke X untuk menutup.
 - Mode lama tetap ada sebagai "Sistem (jendela paksa)"; pilih di Setelan > Mode jendela. Tidak ada pindah otomatis: kalau kontainer gagal, tampil pesan dan Log di Setup.
