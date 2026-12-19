@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
@@ -44,21 +45,23 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.3.0-beta.1"
+const val VERSION_LABEL = "0.4.0-beta.1"
+private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
+private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
 fun wallpaperName(key: String) = when (key) {
     "gray" -> "Abu gelap"
     "navy" -> "Biru malam"
     "green" -> "Hijau tua"
     "gallery" -> "Dari galeri"
-    "phone" -> "Wallpaper HP"
     else -> "Hitam polos"
 }
 
 @Composable
 fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var about by remember { mutableStateOf(false) }
-    val pending = listOf(diag.overlay, diag.notifications, diag.battery, diag.freeform).count { !it }
+    val pending = listOf(diag.overlay, diag.notifications, diag.battery || prefs.batteryManual, diag.shizukuGranted, diag.freeform).count { !it }
     val sizeNames = listOf("kecil", "sedang", "besar")
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
@@ -75,9 +78,13 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             ) { onNav(Screen.SETUP) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
+                Color(0xFF3F8F5B), Icons.Rounded.Menu, "Sidebar",
+                (if (prefs.sidebarOn) "Aktif, " else "Mati, ") + prefs.sidebarApps.size + " aplikasi",
+            ) { onNav(Screen.SIDEBAR) }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(
                 Color(0xFF8A4FD1), Icons.Rounded.RadioButtonUnchecked, "Bubble",
-                (if (prefs.bubblesOn) "Aktif, " else "Mati, ") +
-                    (if (prefs.bubbleShape == "circle") "bulat" else "kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
+                (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Ukuran jendela awal", sizeNames[prefs.windowSize].replaceFirstChar { it.uppercase() }) {
@@ -98,11 +105,23 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             onDismissRequest = { about = false },
             title = { Text("FloatSpace $VERSION_LABEL") },
             text = {
-                Text(
-                    "Versi beta untuk menguji jendela mengambang di berbagai HP. Hasil bisa beda tiap merek dan versi Android.\n\nCreated by: Jakson & Claude",
-                )
+                Column {
+                    Text("Versi beta untuk menguji jendela mengambang di berbagai HP. Hasil bisa beda tiap merek dan versi Android.")
+                    TextButton(onClick = { openLink(context, GITHUB_URL) }) { Text("GitHub: Im-Jakson/FloatSpace") }
+                    TextButton(onClick = { openLink(context, SAWERIA_URL) }) { Text("Traktir aku (Saweria)") }
+                    Text("Created by: Jakson & Claude", fontSize = 13.sp)
+                }
             },
             confirmButton = { TextButton(onClick = { about = false }) { Text("Tutup") } },
+        )
+    }
+}
+
+private fun openLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 }

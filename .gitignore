@@ -10,4 +10,5 @@ captures/
 *.aab
 *.keystore
 *.jks
+!app/debug.keystore
 .DS_Store

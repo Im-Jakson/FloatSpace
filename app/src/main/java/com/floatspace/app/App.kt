@@ -1,6 +1,9 @@
 package com.floatspace.app
 
+import android.app.Activity
 import android.content.Intent
+import android.provider.MediaStore
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -32,7 +35,10 @@ import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.loadApps
 import com.floatspace.app.data.readDiagnostics
 import com.floatspace.app.launch.FloatLauncher
-import com.floatspace.app.overlay.BubbleService
+import com.floatspace.app.data.Shizu
+import com.floatspace.app.overlay.FloatService
+import com.floatspace.app.ui.SidebarScreen
+import com.floatspace.app.ui.saveWallpaperCopy
 import com.floatspace.app.ui.Accent
 import com.floatspace.app.ui.AppBackground
 import com.floatspace.app.ui.AppsScreen
@@ -53,37 +59,34 @@ fun FloatSpaceApp(resumeTick: Int) {
     val activity = context as ComponentActivity
     val prefs = remember { Prefs(context) }
     val apps = remember { loadApps(context) }
-    var screen by remember { mutableStateOf(Screen.HOME) }
+    var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.SIDEBAR else Screen.HOME) }
     var manualRefresh by remember { mutableIntStateOf(0) }
     val diag = remember(resumeTick, manualRefresh) { readDiagnostics(context) }
 
-    val wall = prefs.wallpaper
-    SideEffect {
-        if (wall == "phone") activity.window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-    }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            prefs.setWallpaper("gallery", uri.toString())
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            val saved = saveWallpaperCopy(context, uri)
+            if (saved != null) prefs.setWallpaper("gallery", saved)
+            else Toast.makeText(context, "Gambar tidak bisa dibaca. Coba gambar lain.", Toast.LENGTH_LONG).show()
         }
     }
 
     fun launchApp(app: LaunchableApp) {
         prefs.pushRecent(app.packageName)
-        FloatLauncher.launch(context, app.packageName, prefs.windowSize)
-            .onSuccess {
-                Toast.makeText(
-                    context,
-                    "Permintaan jendela dikirim. Kalau tetap layar penuh, aktifkan mode jendela bebas di Setelan > Setup.",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-            .onFailure {
-                Toast.makeText(context, "Tidak bisa membuka aplikasi: " + (it.localizedMessage ?: "kesalahan tidak diketahui"), Toast.LENGTH_LONG).show()
-            }
-        if (prefs.bubblesOn) BubbleService.start(context)
+        if (Shizu.granted() && Settings.canDrawOverlays(context)) {
+            FloatService.open(context, app.packageName)
+        } else {
+            FloatLauncher.launch(context, app.packageName, prefs.windowSize)
+                .onFailure {
+                    Toast.makeText(context, "Tidak bisa membuka aplikasi: " + (it.localizedMessage ?: "kesalahan tidak diketahui"), Toast.LENGTH_LONG).show()
+                }
+            Toast.makeText(
+                context,
+                "Shizuku atau izin overlay belum siap, jadi aplikasi dibuka lewat cara lama dan biasanya layar penuh. Atur di Setelan > Setup.",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
     }
 
     BackHandler(enabled = screen.sub) { screen = Screen.SETTINGS }
@@ -99,9 +102,13 @@ fun FloatSpaceApp(resumeTick: Int) {
                     Screen.HOME -> HomeScreen(prefs, apps, diag, onGoSetup = { screen = Screen.SETUP }, onLaunch = { launchApp(it) })
                     Screen.APPS -> AppsScreen(prefs, apps, onLaunch = { launchApp(it) })
                     Screen.SETTINGS -> SettingsScreen(prefs, diag, onNav = { screen = it })
-                    Screen.WALLPAPER -> WallpaperScreen(prefs, onBack = { screen = Screen.SETTINGS }, onPickGallery = { picker.launch(arrayOf("image/*")) })
+                    Screen.WALLPAPER -> WallpaperScreen(prefs, onBack = { screen = Screen.SETTINGS }, onPickGallery = {
+                        runCatching { picker.launch(Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)) }
+                            .onFailure { Toast.makeText(context, "Tidak ada aplikasi galeri di HP ini.", Toast.LENGTH_LONG).show() }
+                    })
                     Screen.BUBBLE -> BubbleScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
-                    Screen.SETUP -> SetupScreen(diag, onBack = { screen = Screen.SETTINGS }, onRefresh = { manualRefresh++ })
+                    Screen.SIDEBAR -> SidebarScreen(prefs, apps, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
+                    Screen.SETUP -> SetupScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onRefresh = { manualRefresh++ })
                 }
                 TabBar(
                     selected = screen.tab,

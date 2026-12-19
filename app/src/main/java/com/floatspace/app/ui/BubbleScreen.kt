@@ -31,13 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
-import com.floatspace.app.overlay.BubbleService
 
 @Composable
 fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup: () -> Unit) {
     val context = LocalContext.current
     val sizes = listOf("Kecil", "Sedang", "Besar")
-    fun refresh() { if (prefs.bubblesOn) BubbleService.start(context) }
+    fun refresh() {}
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 110.dp),
@@ -46,24 +45,10 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         Spacer(Modifier.height(12.dp))
         ScreenTitle("Bubble")
         GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tampilkan bubble", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Text("Pintasan 4 aplikasi terakhir di tepi layar", fontSize = 13.sp, color = Muted)
-                }
-                BubbleSwitch(prefs.bubblesOn) { on ->
-                    if (on && !diag.overlay) {
-                        Toast.makeText(context, "Aktifkan izin tampil di atas aplikasi lain dulu.", Toast.LENGTH_LONG).show()
-                        onGoSetup()
-                    } else {
-                        prefs.updateBubblesOn(on)
-                        if (on) BubbleService.start(context) else BubbleService.stop(context)
-                    }
-                }
-            }
-            if (!diag.overlay) {
-                Text("Butuh izin tampil di atas aplikasi lain. Atur di Setup.", fontSize = 13.sp, color = WarnText, modifier = Modifier.padding(top = 10.dp))
-            }
+            Text(
+                "Bubble muncul saat jendela mengambang diminimalkan lewat tombol – di bar jendela. Ketuk bubble untuk membuka lagi. Seret bubble ke tombol × di bawah layar untuk menutup aplikasinya.",
+                fontSize = 14.sp, lineHeight = 20.sp, color = Muted,
+            )
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
@@ -91,10 +76,6 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
                 BubbleSwitch(prefs.snapToEdge) { prefs.updateSnapToEdge(it); refresh() }
             }
         }
-        Text(
-            "Ketuk bubble untuk membuka aplikasinya, seret untuk memindah. Matikan lewat tombol di sini atau lewat notifikasi FloatSpace.",
-            fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 6.dp, top = 14.dp),
-        )
     }
 }
 

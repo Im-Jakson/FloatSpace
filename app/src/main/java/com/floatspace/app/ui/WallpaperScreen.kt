@@ -1,7 +1,10 @@
 package com.floatspace.app.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Image as RoundedImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +79,6 @@ private fun decodeSampled(context: Context, uri: Uri): ImageBitmap? = runCatchin
 fun AppBackground(prefs: Prefs) {
     val bmp = if (prefs.wallpaper == "gallery") rememberGalleryBitmap(prefs.wallpaperUri) else null
     when {
-        prefs.wallpaper == "phone" -> Box(Modifier.fillMaxSize().background(Color(0x33000000)))
         bmp != null -> Box(Modifier.fillMaxSize()) {
             Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Color(0x66000000)))
@@ -98,7 +99,7 @@ fun WallpaperScreen(prefs: Prefs, onBack: () -> Unit, onPickGallery: () -> Unit)
     val second = listOf(
         Swatch("green", "Hijau tua", Color(0xFF0F2A24)),
         Swatch("gallery", "Dari galeri", null),
-        Swatch("phone", "Wallpaper HP", null),
+        Swatch("", "", null),
     )
     val bmp = if (prefs.wallpaper == "gallery") rememberGalleryBitmap(prefs.wallpaperUri) else null
     Column(
@@ -113,16 +114,13 @@ fun WallpaperScreen(prefs: Prefs, onBack: () -> Unit, onPickGallery: () -> Unit)
             val shape = RoundedCornerShape(22.dp)
             Box(
                 Modifier.fillMaxWidth().height(150.dp).clip(shape)
-                    .background(if (prefs.wallpaper == "phone") Color(0xFF1A2430) else wallpaperColor(prefs.wallpaper))
+                    .background(wallpaperColor(prefs.wallpaper))
                     .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
             ) {
                 if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.offset(24.dp, 22.dp).size(190.dp, 104.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.16f)))
                 Box(Modifier.offset(270.dp, 24.dp).size(40.dp).clip(CircleShape).background(Color(0xFF1F8F4E)).border(2.dp, Color.White, CircleShape))
                 Box(Modifier.offset(270.dp, 76.dp).size(40.dp).clip(CircleShape).background(Color(0xFF2B7FC4)).border(2.dp, Color.White, CircleShape))
-            }
-            if (prefs.wallpaper == "phone") {
-                Text("Memakai wallpaper bawaan HP kamu.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -147,6 +145,10 @@ fun WallpaperScreen(prefs: Prefs, onBack: () -> Unit, onPickGallery: () -> Unit)
 private fun SwatchRow(items: List<Swatch>, prefs: Prefs, onPickGallery: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { s ->
+            if (s.key.isEmpty()) {
+                Spacer(Modifier.weight(1f))
+                return@forEach
+            }
             val selected = prefs.wallpaper == s.key
             Column(Modifier.weight(1f)) {
                 val shape = RoundedCornerShape(20.dp)
@@ -167,7 +169,6 @@ private fun SwatchRow(items: List<Swatch>, prefs: Prefs, onPickGallery: () -> Un
                             Icon(Icons.Rounded.Check, null, tint = Color(0xFF06182E), modifier = Modifier.size(18.dp))
                         }
                         s.key == "gallery" -> Icon(Icons.Rounded.Add, null, tint = Color.White)
-                        s.key == "phone" -> Icon(Icons.Rounded.RoundedImage, null, tint = Color.White)
                     }
                 }
                 Text(s.label, fontSize = 12.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
@@ -175,3 +176,33 @@ private fun SwatchRow(items: List<Swatch>, prefs: Prefs, onPickGallery: () -> Un
         }
     }
 }
+
+/** Salin gambar pilihan dari galeri ke penyimpanan aplikasi supaya tetap terbaca. Mengembalikan alamat file. */
+fun saveWallpaperCopy(context: Context, uri: Uri): String? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    var bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        ?: return@runCatching null
+    val orientation = runCatching {
+        context.contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+    val degrees = when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (degrees != 0f) {
+        val m = Matrix().apply { postRotate(degrees) }
+        bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+    }
+    context.filesDir.listFiles { f -> f.name.startsWith("wallpaper_") }?.forEach { it.delete() }
+    val file = java.io.File(context.filesDir, "wallpaper_" + System.currentTimeMillis() + ".jpg")
+    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+    Uri.fromFile(file).toString()
+}.getOrNull()
