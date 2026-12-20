@@ -1,6 +1,9 @@
 package com.floatspace.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,6 +84,43 @@ fun SidebarScreen(prefs: Prefs, apps: List<LaunchableApp>, diag: Diagnostics, on
                 colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
             )
             Text("Makin kecil makin bening.", fontSize = 12.sp, color = Muted)
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                Text("Panjang garis", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("" + prefs.handleLength + " dp", color = Muted, fontSize = 14.sp)
+            }
+            androidx.compose.material3.Slider(
+                value = prefs.handleLength.toFloat(),
+                onValueChange = { prefs.updateHandleLength(it.toInt()) },
+                valueRange = 40f..240f,
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text("Lebar garis", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("" + prefs.handleThickness + " dp", color = Muted, fontSize = 14.sp)
+            }
+            androidx.compose.material3.Slider(
+                value = prefs.handleThickness.toFloat(),
+                onValueChange = { prefs.updateHandleThickness(it.toInt()) },
+                valueRange = 8f..36f,
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp).height(110.dp),
+                horizontalArrangement = if (prefs.sidebarSide == "left") Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val shape = if (prefs.sidebarSide == "left") {
+                    androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)
+                } else {
+                    androidx.compose.foundation.shape.RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)
+                }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.width(prefs.handleThickness.dp).height((prefs.handleLength * 0.45f).dp)
+                        .background(Color(0xFF222733), shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), shape),
+                )
+            }
+            Text("Atur panjang dan lebar garis di tepi layar supaya enak disentuh.", fontSize = 12.sp, color = Muted)
             Text("Aplikasi sidebar dipilih dan ditampilkan di Menu Utama.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
         }
     }

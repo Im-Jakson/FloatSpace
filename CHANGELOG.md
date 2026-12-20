@@ -1,5 +1,16 @@
 # Catatan perubahan
 
+## 0.7.0-beta.1
+- Tutup jendela tanpa kedipan hitam: aplikasi baru dimatikan setelah animasi selesai dan layar virtual dilepas.
+- Bubble tidak lagi menumpuk: tiap bubble dapat slot kosong, bergeser otomatis kalau dijatuhkan di atas bubble lain, dan tidak menutupi garis sidebar.
+- Warna garis bubble bisa dipilih: putih, hitam, biru, merah, hijau.
+- Dock menyesuaikan layar: ukuran tombol dan jumlah kolom otomatis supaya semua aplikasi dan tombol + terlihat tanpa terpotong (terutama saat landscape).
+- Garis sidebar bisa diatur panjang dan lebarnya (Setelan > Sidebar).
+- Menu "Ukuran jendela awal" dihapus; jendela selalu mulai dalam ukuran kecil.
+- Keyboard: tampil di dalam jendela (bisa dimatikan di Setelan). Aplikasi dibuka sebagai tugas baru di layar virtual, dan layar virtual diminta aman agar aplikasi yang tadinya hitam (YouTube, TikTok) bisa tampil. Kalau masih hitam, kirim log dari Setup > Log.
+- Kode jendela sistem lama dibersihkan.
+
+
 ## 0.6.0-beta.1
 - Setup: langkah baru Aksesibilitas (menggantikan langkah mode jendela bebas yang tidak lagi dipakai). Layanan ringan, tidak membaca layar; menjaga sidebar tetap hidup saat FloatSpace dihapus dari recents dan memunculkannya lagi saat pindah aplikasi atau game.
 - Menu Utama: semua aplikasi sidebar tampil (bukan hanya 4) dalam grid, plus tombol Tambah. Daftar aplikasi dipindah dari Setelan > Sidebar.

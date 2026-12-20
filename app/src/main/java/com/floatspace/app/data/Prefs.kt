@@ -32,7 +32,15 @@ class Prefs(context: Context) {
         private set
     var bubblesOn by mutableStateOf(sp.getBoolean(KEY_BUBBLES, false))
         private set
-    var windowSize by mutableIntStateOf(sp.getInt(KEY_WINDOW, 1))
+    /** Ukuran jendela awal selalu kecil (menu pengaturannya dihapus). */
+    val windowSize: Int get() = 0
+    var bubbleOutline by mutableIntStateOf(sp.getInt(KEY_OUTLINE, 0))
+        private set
+    var handleLength by mutableIntStateOf(sp.getInt(KEY_HANDLE_LEN, 64))
+        private set
+    var handleThickness by mutableIntStateOf(sp.getInt(KEY_HANDLE_THICK, 13))
+        private set
+    var keyboardInside by mutableStateOf(sp.getBoolean(KEY_IME, true))
         private set
 
     val sidebarApps = mutableStateListOf<String>().apply {
@@ -91,7 +99,10 @@ class Prefs(context: Context) {
     fun updateBubbleSize(v: Int) { bubbleSize = v; sp.edit().putInt(KEY_SIZE, v).apply() }
     fun updateSnapToEdge(v: Boolean) { snapToEdge = v; sp.edit().putBoolean(KEY_SNAP, v).apply() }
     fun updateBubblesOn(v: Boolean) { bubblesOn = v; sp.edit().putBoolean(KEY_BUBBLES, v).apply() }
-    fun updateWindowSize(v: Int) { windowSize = v; sp.edit().putInt(KEY_WINDOW, v).apply() }
+    fun updateBubbleOutline(v: Int) { bubbleOutline = v; sp.edit().putInt(KEY_OUTLINE, v).apply() }
+    fun updateHandleLength(v: Int) { handleLength = v; sp.edit().putInt(KEY_HANDLE_LEN, v).apply() }
+    fun updateHandleThickness(v: Int) { handleThickness = v; sp.edit().putInt(KEY_HANDLE_THICK, v).apply() }
+    fun updateKeyboardInside(v: Boolean) { keyboardInside = v; sp.edit().putBoolean(KEY_IME, v).apply() }
 
     companion object {
         const val NAME = "floatspace_preferences"
@@ -104,7 +115,10 @@ class Prefs(context: Context) {
         private const val KEY_SIZE = "bubble_size"
         private const val KEY_SNAP = "bubble_snap"
         private const val KEY_BUBBLES = "bubbles_on"
-        private const val KEY_WINDOW = "window_size"
+        private const val KEY_OUTLINE = "bubble_outline"
+        private const val KEY_HANDLE_LEN = "handle_length"
+        private const val KEY_HANDLE_THICK = "handle_thickness"
+        private const val KEY_IME = "keyboard_inside"
         private const val KEY_SIDEBAR_APPS = "sidebar_apps"
         private const val KEY_SIDEBAR_ON = "sidebar_on"
         private const val KEY_SIDEBAR_SIDE = "sidebar_side"

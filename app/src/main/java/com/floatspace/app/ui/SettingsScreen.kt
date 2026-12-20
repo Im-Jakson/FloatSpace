@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.6.0-beta.1"
+const val VERSION_LABEL = "0.7.0-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -84,8 +84,8 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
                 (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Ukuran jendela awal", sizeNames[prefs.windowSize].replaceFirstChar { it.uppercase() }) {
-                prefs.updateWindowSize((prefs.windowSize + 1) % 3)
+            SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Keyboard di dalam jendela", if (prefs.keyboardInside) "Aktif" else "Mati (keyboard di bawah layar)") {
+                prefs.updateKeyboardInside(!prefs.keyboardInside)
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF3A8FD9), Icons.Rounded.Opacity, "Transparansi", listOf("Pekat", "Sedang", "Bening")[prefs.glass]) {

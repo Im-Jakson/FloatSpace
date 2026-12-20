@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.floatspace.app.data.FloatLog
+import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.Shizu
 import java.util.concurrent.ExecutorService
 import kotlin.math.abs
@@ -104,6 +105,7 @@ class ContainerWindow(
     private var savedX = 0
     private var savedY = 0
     private var creating = false
+    @Volatile private var frozen = false
     private val resizeRunnable = Runnable { applyResize() }
 
     val displayId: Int get() = vd?.id ?: -1
@@ -149,7 +151,7 @@ class ContainerWindow(
             }
 
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                if (!closed) vd?.let { d -> io.execute { ContainerEngine.setSurface(d, null) } }
+                if (!closed && !frozen) vd?.let { d -> io.execute { ContainerEngine.setSurface(d, null) } }
                 return true
             }
 
@@ -157,7 +159,7 @@ class ContainerWindow(
         }
         tv.setOnTouchListener { v, e ->
             val d = vd
-            if (d != null && v.width > 0 && v.height > 0) {
+            if (!frozen && d != null && v.width > 0 && v.height > 0) {
                 val c = MotionEvent.obtain(e)
                 c.transform(Matrix().apply { setScale(d.w.toFloat() / v.width, d.h.toFloat() / v.height) })
                 ContainerEngine.injectTouch(d, c)
@@ -236,6 +238,16 @@ class ContainerWindow(
         return ok
     }
 
+    /** Kedip kecil untuk menandai jendela yang sudah terbuka. */
+    fun pulse() {
+        val r = root ?: return
+        if (offscreen) return
+        r.animate().cancel()
+        r.animate().scaleX(1.04f).scaleY(1.04f).setDuration(110).withEndAction {
+            r.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+        }.start()
+    }
+
     private fun popIn(v: View) {
         v.pivotX = (lp?.width ?: 0) / 2f
         v.pivotY = 0f
@@ -256,17 +268,25 @@ class ContainerWindow(
         runCatching { wm.updateViewLayout(r, p) }
     }
 
-    /** Tutup dengan animasi singkat. */
-    fun close() {
+    /**
+     * Tutup dengan animasi singkat. Isi jendela dibekukan dulu (layar virtual dilepas dari jendela) supaya
+     * tidak ada kedipan hitam; [onDone] dipanggil setelah layar virtual dilepas.
+     */
+    fun close(onDone: (() -> Unit)? = null) {
         val r = root
-        if (closed || r == null) { release(); return }
-        r.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(150)
-            .withEndAction { release() }.start()
+        if (closed || r == null) { release(onDone); return }
+        // hentikan penerusan sentuhan dan bekukan gambar terakhir
+        frozen = true
+        r.animate().cancel()
+        r.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).setDuration(170)
+            .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
+            .withEndAction { release(onDone) }.start()
     }
 
     private fun startDisplay(sf: Surface, w: Int, h: Int) {
         if (creating || vd != null) return
         creating = true
+        val imeInside = Prefs(ctx).keyboardInside
         val dpi = ctx.resources.displayMetrics.densityDpi
         io.execute {
             FloatLog.add("Kontainer $pkg: buat layar virtual ${w}x$h")
@@ -278,7 +298,8 @@ class ContainerWindow(
             }
             if (closed) { ContainerEngine.release(d); return@execute }
             vd = d
-            val r = Shizu.exec("am start --display ${d.id} -n $component")
+            if (imeInside) ContainerEngine.setImeLocal(d)
+            val r = Shizu.exec("am start --display ${d.id} --activity-new-task --activity-multiple-task -n $component")
             if (r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)) {
                 FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
             }
@@ -340,8 +361,8 @@ class ContainerWindow(
         popIn(r)
     }
 
-    fun release() {
-        if (closed) return
+    fun release(onDone: (() -> Unit)? = null) {
+        if (closed) { onDone?.let { cb -> io.execute { cb() } }; return }
         closed = true
         main.removeCallbacks(resizeRunnable)
         root?.let { v -> runCatching { wm.removeView(v) } }
@@ -351,6 +372,7 @@ class ContainerWindow(
         io.execute {
             if (d != null) ContainerEngine.release(d)
             runCatching { sf?.release() }
+            onDone?.invoke()
         }
         vd = null
     }

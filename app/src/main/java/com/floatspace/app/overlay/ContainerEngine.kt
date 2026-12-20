@@ -28,6 +28,7 @@ object ContainerEngine {
     private const val SHELL_PKG = "com.android.shell"
 
     private const val F_PUBLIC = 1
+    private const val F_SECURE = 1 shl 2
     private const val F_OWN_CONTENT_ONLY = 1 shl 3
     private const val F_SUPPORTS_TOUCH = 1 shl 6
     private const val F_DESTROY_ON_REMOVAL = 1 shl 8
@@ -111,6 +112,8 @@ object ContainerEngine {
                 return null
             }
             val sets = listOf(
+                F_SECURE or F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED or
+                    F_OWN_DISPLAY_GROUP or F_ALWAYS_UNLOCKED or F_OWN_FOCUS,
                 F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED or
                     F_OWN_DISPLAY_GROUP or F_ALWAYS_UNLOCKED or F_OWN_FOCUS,
                 F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED,
@@ -146,6 +149,24 @@ object ContainerEngine {
             FloatLog.add("Mesin kontainer gagal: " + describe(t))
             null
         }
+    }
+
+    /**
+     * Keyboard tampil di dalam layar virtual (ikut tergambar di jendela), bukan di bawah layar utama.
+     * Memakai kebijakan IME layar "lokal". Mengembalikan true kalau berhasil.
+     */
+    fun setImeLocal(vd: VDisplay): Boolean = try {
+        bypass()
+        val wmSvc = stubOf("window", "android.view.IWindowManager")
+        val m = wmSvc.javaClass.methods.firstOrNull {
+            it.name == "setDisplayImePolicy" && it.parameterTypes.size == 2
+        } ?: throw NoSuchMethodException("setDisplayImePolicy")
+        m.invoke(wmSvc, vd.id, 0)
+        FloatLog.add("Keyboard layar ${vd.id}: kebijakan lokal aktif")
+        true
+    } catch (t: Throwable) {
+        FloatLog.add("Keyboard lokal gagal: " + describe(t))
+        false
     }
 
     private fun call(vd: VDisplay, name: String, vararg extra: Any?): Boolean = try {

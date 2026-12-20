@@ -62,7 +62,6 @@ class FloatService : Service() {
     private lateinit var wm: WindowManager
     private val main = Handler(Looper.getMainLooper())
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
-    private val poller: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
     private val sessions = CopyOnWriteArrayList<Session>()
     private var handleView: View? = null
     private var handleLp: WindowManager.LayoutParams? = null
@@ -71,32 +70,21 @@ class FloatService : Service() {
     private var pendingOpens = 0
     private var stopping = false
 
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        main.post { renderSidebar(); maybeStop() }
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        main.post {
+            if (key == null || !key.startsWith("window")) renderSidebar()
+            if (key != null && key.startsWith("bubble")) rebuildBubbles()
+            maybeStop()
+        }
     }
 
     private class Session(val pkg: String, val label: String, val component: String) {
-        var taskId = -1
-        var bounds = Rect()
         var minimized = false
-        var systemMin = false
-        var missing = 0
-        var dragging = false
-        var lastChange = SystemClock.uptimeMillis()
-        var pill: View? = null
-        var pillLp: WindowManager.LayoutParams? = null
-        var toolbar: View? = null
-        var toolbarLp: WindowManager.LayoutParams? = null
-        var grip: View? = null
-        var gripLp: WindowManager.LayoutParams? = null
         var bubble: View? = null
-        var pending: Rect? = null
-        var resizing = false
+        var bubbleLp: WindowManager.LayoutParams? = null
         var cw: ContainerWindow? = null
         var landscape = false
     }
-
-    private data class TaskBlock(val id: Int, val mode: String?, val visible: Boolean?, val text: String, val bounds: Rect?)
 
     // ---------------------------------------------------------------- siklus hidup
 
@@ -114,9 +102,6 @@ class FloatService : Service() {
             startForeground(NOTIF_ID, notification)
         }
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
-        poller.scheduleWithFixedDelay({
-            try { pollTasks() } catch (t: Throwable) { FloatLog.add("Poll gagal: " + t.javaClass.simpleName) }
-        }, 2000, 1500, TimeUnit.MILLISECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -148,7 +133,6 @@ class FloatService : Service() {
         if (!stopping && Prefs(this).sidebarOn) RestartReceiver.schedule(this, 1500)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         teardown()
-        poller.shutdownNow()
         io.shutdown()
         super.onDestroy()
     }
@@ -181,7 +165,7 @@ class FloatService : Service() {
     private fun teardown() {
         removeSidebar()
         hideTarget()
-        sessions.toList().forEach { removeOverlays(it); removeBubble(it); it.cw?.release() }
+        sessions.toList().forEach { removeBubble(it); it.cw?.release() }
         sessions.clear()
     }
 
@@ -246,8 +230,6 @@ class FloatService : Service() {
         if (v != null) runCatching { wm.removeView(v) }
     }
 
-    private fun touch(s: Session) { s.lastChange = SystemClock.uptimeMillis() }
-
     // ---------------------------------------------------------------- sidebar
 
     private fun removeSidebar() {
@@ -262,10 +244,12 @@ class FloatService : Service() {
         if (!p.sidebarOn || !Settings.canDrawOverlays(this)) return
         val left = p.sidebarSide == "left"
         val sc = screen()
-        val zoneW = dp(32)
-        val zoneH = dp(110)
+        val len = dp(p.handleLength.coerceIn(40, 240))
+        val thick = dp(p.handleThickness.coerceIn(8, 36))
+        val zoneW = max(dp(32), thick + dp(20))
+        val zoneH = max(dp(110), len + dp(46))
         val zone = FrameLayout(this)
-        val rt = dp(10).toFloat()
+        val rt = min(dp(10), thick).toFloat()
         val tabRadii = if (left) floatArrayOf(0f, 0f, rt, rt, rt, rt, 0f, 0f) else floatArrayOf(rt, rt, 0f, 0f, 0f, 0f, rt, rt)
         val tab = FrameLayout(this).apply {
             background = GradientDrawable().apply {
@@ -276,11 +260,11 @@ class FloatService : Service() {
         }
         tab.addView(
             View(this).apply { background = shape(Color.parseColor("#CCFFFFFF"), dp(2).toFloat()) },
-            FrameLayout.LayoutParams(dp(3), dp(24), Gravity.CENTER),
+            FrameLayout.LayoutParams(min(dp(3), max(dp(2), thick / 3)), (len * 0.4f).toInt().coerceIn(dp(14), dp(80)), Gravity.CENTER),
         )
         zone.addView(
             tab,
-            FrameLayout.LayoutParams(dp(13), dp(64), (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL),
+            FrameLayout.LayoutParams(thick, len, (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL),
         )
         val startY = (p.sidebarY * sc.y).toInt().coerceIn(dp(24), max(dp(24), sc.y - zoneH - dp(24)))
         val lp = overlayLp(zoneW, zoneH, 0, startY, (if (left) Gravity.START else Gravity.END) or Gravity.TOP)
@@ -328,20 +312,45 @@ class FloatService : Service() {
         handleView?.visibility = View.VISIBLE
     }
 
-    /** Dock ramping: satu kolom tombol aplikasi bulat. Semua aplikasi pilihan tampil (bisa digulir). */
+    /**
+     * Dock ramping: tombol aplikasi bulat. Ukuran dan jumlah kolom menyesuaikan tinggi layar (misalnya
+     * saat landscape) supaya semua aplikasi dan tombol + terlihat tanpa terpotong.
+     */
     private fun showPanel() {
         if (panelView != null) return
         val p = Prefs(this)
         val left = p.sidebarSide == "left"
         val sc = screen()
         val pm = packageManager
-        val circle = dp(intArrayOf(40, 46, 54)[p.sidebarSize.coerceIn(0, 2)])
+        val pref = dp(intArrayOf(40, 46, 54)[p.sidebarSize.coerceIn(0, 2)])
         val gap = dp(8)
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8), dp(10), dp(8), dp(10))
+        val pad = dp(10)
+
+        class Entry(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable)
+        val entries = p.sidebarApps.mapNotNull { pkg ->
+            val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: return@mapNotNull null
+            val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            Entry(pkg, label, icon)
         }
+        val total = entries.size + 1 // + tombol tambah
+        val maxH = sc.y - dp(40)
+        val maxW = (sc.x * 0.5f).toInt()
+
+        var cols = 1
+        var circle = pref
+        var fits = false
+        search@ for (c in 1..4) {
+            for (f in floatArrayOf(1f, 0.9f, 0.8f, 0.7f)) {
+                val size = max(dp(32), (pref * f).toInt())
+                val rows = (total + c - 1) / c
+                val h = rows * size + (rows - 1) * gap + 2 * pad
+                val w = c * size + (c - 1) * gap + 2 * pad
+                if (h <= maxH && w <= maxW) { cols = c; circle = size; fits = true; break@search }
+            }
+        }
+        if (!fits) { cols = if (sc.x > sc.y) 3 else 1; circle = max(dp(32), (pref * 0.8f).toInt()) }
+        val rows = (total + cols - 1) / cols
+
         fun disc(content: View, onClick: () -> Unit, onLong: (() -> Unit)? = null): View {
             val d = FrameLayout(this).apply {
                 clipToOutline = true
@@ -354,21 +363,11 @@ class FloatService : Service() {
             d.addView(content, FrameLayout.LayoutParams(-1, -1))
             return d
         }
-        var count = 0
-        p.sidebarApps.forEach { pkg ->
-            val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: return@forEach
-            val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            val iv = ImageView(this).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER }
-            col.addView(
-                disc(iv, { hidePanel(); openApp(pkg) }, { toast(label) }),
-                LinearLayout.LayoutParams(circle, circle).apply { bottomMargin = gap },
-            )
-            count++
+        val items = ArrayList<View>()
+        entries.forEach { e ->
+            val iv = ImageView(this).apply { setImageDrawable(e.icon); scaleType = ImageView.ScaleType.FIT_CENTER }
+            items.add(disc(iv, { hidePanel(); openApp(e.pkg) }, { toast(e.label) }))
         }
-        col.addView(
-            View(this).apply { setBackgroundColor(Color.parseColor("#40FFFFFF")) },
-            LinearLayout.LayoutParams(circle - dp(10), dp(1)).apply { bottomMargin = gap },
-        )
         val plus = TextView(this).apply {
             text = "+"
             setTextColor(Color.WHITE)
@@ -376,16 +375,35 @@ class FloatService : Service() {
             gravity = Gravity.CENTER
             background = shape(Color.parseColor("#33FFFFFF"), 0f, oval = true)
         }
-        col.addView(
+        items.add(
             disc(plus, {
                 hidePanel()
                 startActivity(
                     Intent(this, MainActivity::class.java).putExtra("open", "sidebar").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }),
-            LinearLayout.LayoutParams(circle, circle),
         )
-        val r = (circle / 2 + dp(8)).toFloat()
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(pad, pad, pad, pad)
+        }
+        for (r in 0 until rows) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
+            for (c in 0 until cols) {
+                val i = r * cols + c
+                if (i >= items.size) break
+                row.addView(
+                    items[i],
+                    LinearLayout.LayoutParams(circle, circle).apply {
+                        if (c > 0) marginStart = gap
+                    },
+                )
+            }
+            col.addView(row, LinearLayout.LayoutParams(-2, -2).apply { if (r > 0) topMargin = gap })
+        }
+        val r = if (cols == 1) (circle / 2 + pad).toFloat() else dp(22).toFloat()
         val root = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -399,12 +417,12 @@ class FloatService : Service() {
                 if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { hidePanel(); true } else false
             }
         }
-        val panelW = circle + dp(16)
-        val contentH = dp(20) + (count) * (circle + gap) + dp(1) + gap + circle
-        val ph = min(contentH, (sc.y * 0.76f).toInt())
-        val handleCenter = (handleLp?.y ?: (sc.y * 0.36f).toInt()) + dp(55)
-        val top = (handleCenter - ph / 2).coerceIn(dp(24), max(dp(24), sc.y - ph - dp(24)))
-        val lp = overlayLp(panelW, ph, dp(8), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
+        val panelW = cols * circle + (cols - 1) * gap + 2 * pad
+        val contentH = rows * circle + (rows - 1) * gap + 2 * pad
+        val ph = min(contentH, maxH)
+        val handleCenter = (handleLp?.y ?: (sc.y * 0.36f).toInt()) + (handleLp?.height ?: dp(110)) / 2
+        val top = (handleCenter - ph / 2).coerceIn(dp(20), max(dp(20), sc.y - ph - dp(20)))
+        val lp = overlayLp(panelW, ph, dp(6), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
         if (addView(root, lp)) {
             panelView = root
             handleView?.visibility = View.INVISIBLE
@@ -417,21 +435,10 @@ class FloatService : Service() {
 
     // ---------------------------------------------------------------- membuka jendela
 
-    private fun initialBounds(index: Int): Rect {
-        val sc = screen()
-        val size = Prefs(this).windowSize.coerceIn(0, 2)
-        val w = (sc.x * floatArrayOf(0.66f, 0.78f, 0.9f)[size]).toInt()
-        val h = (sc.y * floatArrayOf(0.46f, 0.58f, 0.7f)[size]).toInt()
-        val off = (index % 4) * dp(28)
-        val left = ((sc.x - w) / 2 + off).coerceIn(0, sc.x - w)
-        val top = (sc.y * 0.1f).toInt() + dp(70) + off
-        return Rect(left, top, left + w, (top + h).coerceAtMost(sc.y - dp(40)))
-    }
-
     private fun openApp(pkg: String) {
         val existing = sessions.firstOrNull { it.pkg == pkg }
         if (existing != null) {
-            if (existing.minimized) restore(existing) else focus(existing)
+            if (existing.minimized) restore(existing) else existing.cw?.pulse()
             return
         }
         if (!Shizu.granted()) {
@@ -465,19 +472,16 @@ class FloatService : Service() {
         }
         override fun onFullscreen(w: ContainerWindow) {
             val s = find(w) ?: return
-            w.close()
+            removeBubble(s)
             sessions.remove(s)
-            io.execute {
-                Thread.sleep(500)
-                Shizu.exec("am start -n ${s.component}")
-            }
+            w.close { Shizu.exec("am start -n ${s.component}") }
             maybeStop()
         }
         override fun onFailed(w: ContainerWindow, reason: String) {
             FloatLog.add("Kontainer gagal: $reason")
             find(w)?.let { sessions.remove(it) }
             w.release()
-            toast("Mode kontainer gagal: $reason. Buka Setup > Log lalu kirim ke Claude, atau pilih mode Sistem di Setelan.")
+            toast("Jendela gagal dibuka: $reason. Buka Setup > Log lalu kirim ke Claude.")
             maybeStop()
         }
     }
@@ -519,7 +523,6 @@ class FloatService : Service() {
         s.cw = cw
         FloatLog.add("Buka ${s.pkg} dalam kontainer ${r.width()}x${r.height()}")
         if (cw.show(r.width(), r.height(), r.left, r.top)) {
-            touch(s)
             sessions.add(s)
         } else {
             toast("Jendela kontainer tidak bisa ditampilkan. Pastikan izin tampil di atas aplikasi lain aktif.")
@@ -536,355 +539,103 @@ class FloatService : Service() {
             sessions.forEachIndexed { i, s ->
                 val r = fit(sc, i, s.landscape)
                 s.cw?.refit(r.left, r.top, r.width(), r.height())
-                if (s.bubble != null) { removeBubble(s); addBubble(s) }
             }
+            rebuildBubbles()
         }, 250)
-    }
-
-    private fun waitForTask(pkg: String): TaskBlock? {
-        for (i in 0 until 6) {
-            Thread.sleep(450)
-            val t = findTask(pkg)
-            if (t != null) return t
-        }
-        return null
-    }
-
-    private fun parseRect(text: String): Rect? {
-        val m = Regex("""[bB]ounds=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)""").find(text) ?: return null
-        val v = m.groupValues.drop(1).map { it.toInt() }
-        return Rect(v[0], v[1], v[2], v[3])
-    }
-
-    private fun parseTasks(dump: String): List<TaskBlock> {
-        val header = Regex("""Task\{[0-9a-fA-F]+ #(\d+)""")
-        val lines = dump.lines()
-        val starts = lines.indices.filter { header.containsMatchIn(lines[it]) }
-        return starts.mapIndexed { n, start ->
-            val end = if (n + 1 < starts.size) starts[n + 1] else min(lines.size, start + 30)
-            val text = lines.subList(start, end).joinToString("\n")
-            val head = lines[start]
-            TaskBlock(
-                id = header.find(head)!!.groupValues[1].toInt(),
-                mode = Regex("""mode=(\w+)""").find(head)?.groupValues?.get(1),
-                visible = Regex("""visible=(true|false)""").find(head)?.groupValues?.get(1)?.toBooleanStrictOrNull(),
-                text = text,
-                bounds = parseRect(text),
-            )
-        }
-    }
-
-    private fun findTask(pkg: String): TaskBlock? {
-        val dump = Shizu.exec("dumpsys activity recents", 12_000, log = false).out
-        val hit = parseTasks(dump).firstOrNull {
-            it.text.contains("$pkg/") || it.text.contains(":$pkg ") || it.text.contains("=$pkg ")
-        }
-        if (hit != null) FloatLog.add("Tugas $pkg: id=${hit.id} mode=${hit.mode} visible=${hit.visible} bounds=${hit.bounds}")
-        return hit
-    }
-
-    private fun applyBounds(s: Session, r: Rect): Boolean {
-        fun bad(out: String) = listOf("error", "exception", "unknown", "usage").any { out.contains(it, ignoreCase = true) }
-        val first = Shizu.exec("am task resize ${s.taskId} ${r.left} ${r.top} ${r.right} ${r.bottom}")
-        if (!bad(first.out)) return true
-        val second = Shizu.exec("am task resize ${s.taskId} ${r.left},${r.top},${r.right},${r.bottom}")
-        return !bad(second.out)
-    }
-
-    private fun requestResize(s: Session, r: Rect) {
-        touch(s)
-        synchronized(s) {
-            s.pending = Rect(r)
-            if (s.resizing) return
-            s.resizing = true
-        }
-        io.execute {
-            while (true) {
-                val next = synchronized(s) {
-                    val n = s.pending
-                    s.pending = null
-                    if (n == null) s.resizing = false
-                    n
-                } ?: break
-                applyBounds(s, next)
-            }
-        }
-    }
-
-    private fun focus(s: Session) {
-        if (s.cw != null) return
-        io.execute { Shizu.exec("am start -n ${s.component} --windowingMode 5") }
-        requestResize(s, s.bounds)
-    }
-
-    // ---------------------------------------------------------------- pemantauan status jendela
-
-    private fun pollTasks() {
-        if (sessions.isEmpty() || !Shizu.granted()) return
-        val blocks = parseTasks(Shizu.exec("dumpsys activity recents", 12_000, log = false).out)
-        if (blocks.isEmpty()) return
-        main.post { reconcile(blocks) }
-    }
-
-    private fun reconcile(blocks: List<TaskBlock>) {
-        val now = SystemClock.uptimeMillis()
-        for (s in sessions.toList()) {
-            if (s.taskId < 0) continue
-            val b = blocks.firstOrNull { it.id == s.taskId }
-            if (b == null) {
-                s.missing++
-                if (s.missing >= 2) {
-                    FloatLog.add("Tugas ${s.pkg} (#${s.taskId}) sudah tertutup, overlay dilepas")
-                    dropSession(s)
-                }
-                continue
-            }
-            s.missing = 0
-            if (now - s.lastChange < 3000 || s.dragging) continue
-            val nb = b.bounds
-            if (!s.minimized && b.visible == false) {
-                FloatLog.add("${s.pkg} diminimalkan (tidak terlihat), bubble ditampilkan")
-                s.minimized = true
-                s.systemMin = true
-                removeOverlays(s)
-                addBubble(s)
-            } else if (s.minimized && s.systemMin && b.visible == true) {
-                FloatLog.add("${s.pkg} terlihat lagi, overlay dipulihkan")
-                s.minimized = false
-                s.systemMin = false
-                removeBubble(s)
-                addOverlays(s)
-            } else if (!s.minimized && nb != null) {
-                val moved = abs(nb.left - s.bounds.left) > dp(6) || abs(nb.top - s.bounds.top) > dp(6) ||
-                    abs(nb.right - s.bounds.right) > dp(6) || abs(nb.bottom - s.bounds.bottom) > dp(6)
-                if (moved && nb.width() > dp(100) && nb.height() > dp(100)) {
-                    s.bounds.set(nb)
-                    layoutOverlays(s)
-                }
-            }
-        }
-    }
-
-    private fun dropSession(s: Session) {
-        s.cw?.release()
-        removeOverlays(s)
-        removeBubble(s)
-        sessions.remove(s)
-        maybeStop()
-    }
-
-    // ---------------------------------------------------------------- handle ala Samsung, toolbar, pegangan ukuran
-
-    private fun addOverlays(s: Session) {
-        addPill(s)
-        addGrip(s)
-    }
-
-    private fun removeOverlays(s: Session) {
-        removeView(s.pill); s.pill = null; s.pillLp = null
-        removeView(s.toolbar); s.toolbar = null; s.toolbarLp = null
-        removeView(s.grip); s.grip = null; s.gripLp = null
-    }
-
-    private fun pillX(s: Session) = s.bounds.centerX() - dp(60)
-    private fun pillY(s: Session) = max(0, s.bounds.top - dp(30))
-    private fun toolbarX(s: Session) = (s.bounds.centerX() - dp(84)).coerceIn(dp(4), max(dp(4), screen().x - dp(172)))
-    private fun toolbarY(s: Session) = max(dp(4), pillY(s) - dp(46))
-
-    private fun addPill(s: Session) {
-        if (!Settings.canDrawOverlays(this)) return
-        val zone = FrameLayout(this)
-        val inner = View(this).apply {
-            background = shape(Color.parseColor("#F2FFFFFF"), dp(3).toFloat(), dp(1), Color.parseColor("#66000000"))
-        }
-        zone.addView(inner, FrameLayout.LayoutParams(dp(56), dp(5), Gravity.CENTER))
-        zone.setOnTouchListener(object : View.OnTouchListener {
-            var x0 = 0f
-            var y0 = 0f
-            var start = Rect()
-            var moved = false
-            override fun onTouch(v: View, e: MotionEvent): Boolean {
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; start = Rect(s.bounds); moved = false }
-                    MotionEvent.ACTION_MOVE -> {
-                        if (!moved && (abs(e.rawX - x0) > dp(8) || abs(e.rawY - y0) > dp(8))) {
-                            moved = true
-                            s.dragging = true
-                            hideToolbar(s)
-                        }
-                        if (moved) {
-                            val sc = screen()
-                            val w = start.width()
-                            val h = start.height()
-                            val nl = (start.left + (e.rawX - x0)).toInt().coerceIn(-w + dp(80), sc.x - dp(80))
-                            val nt = (start.top + (e.rawY - y0)).toInt().coerceIn(dp(40), sc.y - dp(60))
-                            s.bounds.set(nl, nt, nl + w, nt + h)
-                            layoutOverlays(s)
-                            requestResize(s, s.bounds)
-                        }
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        s.dragging = false
-                        touch(s)
-                        if (!moved) toggleToolbar(s)
-                    }
-                    MotionEvent.ACTION_CANCEL -> { s.dragging = false; touch(s) }
-                }
-                return true
-            }
-        })
-        val lp = overlayLp(dp(120), dp(30), pillX(s), pillY(s))
-        if (addView(zone, lp)) { s.pill = zone; s.pillLp = lp }
-    }
-
-    private fun toolButton(label: String, color: Int, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        setTextColor(color)
-        textSize = 20f
-        gravity = Gravity.CENTER
-        setOnClickListener { onClick() }
-    }
-
-    private fun toggleToolbar(s: Session) {
-        if (s.toolbar != null) { hideToolbar(s); return }
-        if (!Settings.canDrawOverlays(this)) return
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = shape(Color.parseColor("#F01A1F27"), dp(22).toFloat(), dp(1), Color.parseColor("#33FFFFFF"))
-        }
-        root.addView(toolButton("\u2013", Color.WHITE) { hideToolbar(s); minimize(s) }, LinearLayout.LayoutParams(dp(56), dp(44)))
-        root.addView(toolButton("\u25A1", Color.WHITE) { maximize(s) }, LinearLayout.LayoutParams(dp(56), dp(44)))
-        root.addView(toolButton("\u00D7", Color.parseColor("#FF8A80")) { close(s) }, LinearLayout.LayoutParams(dp(56), dp(44)))
-        val lp = overlayLp(dp(168), dp(44), toolbarX(s), toolbarY(s))
-        if (addView(root, lp)) {
-            s.toolbar = root
-            s.toolbarLp = lp
-            main.postDelayed({ hideToolbar(s) }, 4500)
-        }
-    }
-
-    private fun hideToolbar(s: Session) {
-        removeView(s.toolbar); s.toolbar = null; s.toolbarLp = null
-    }
-
-    private fun addGrip(s: Session) {
-        if (!Settings.canDrawOverlays(this)) return
-        val size = dp(28)
-        val g = View(this).apply {
-            background = shape(Color.parseColor("#66FFFFFF"), 0f, dp(2), Color.parseColor("#CCFFFFFF"), oval = true)
-        }
-        g.setOnTouchListener(object : View.OnTouchListener {
-            var x0 = 0f
-            var y0 = 0f
-            var start = Rect()
-            override fun onTouch(v: View, e: MotionEvent): Boolean {
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; start = Rect(s.bounds); s.dragging = true }
-                    MotionEvent.ACTION_MOVE -> {
-                        val sc = screen()
-                        val nr = (start.right + (e.rawX - x0)).toInt().coerceIn(start.left + dp(200), sc.x)
-                        val nb = (start.bottom + (e.rawY - y0)).toInt().coerceIn(start.top + dp(260), sc.y)
-                        s.bounds.set(start.left, start.top, nr, nb)
-                        layoutOverlays(s)
-                        requestResize(s, s.bounds)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { s.dragging = false; touch(s) }
-                }
-                return true
-            }
-        })
-        val lp = overlayLp(size, size, s.bounds.right - dp(22), s.bounds.bottom - dp(22))
-        if (addView(g, lp)) { s.grip = g; s.gripLp = lp }
-    }
-
-    private fun layoutOverlays(s: Session) {
-        s.pillLp?.let { lp ->
-            lp.x = pillX(s); lp.y = pillY(s)
-            s.pill?.let { runCatching { wm.updateViewLayout(it, lp) } }
-        }
-        s.toolbarLp?.let { lp ->
-            lp.x = toolbarX(s); lp.y = toolbarY(s)
-            s.toolbar?.let { runCatching { wm.updateViewLayout(it, lp) } }
-        }
-        s.gripLp?.let { lp ->
-            lp.x = s.bounds.right - dp(22); lp.y = s.bounds.bottom - dp(22)
-            s.grip?.let { runCatching { wm.updateViewLayout(it, lp) } }
-        }
     }
 
     private fun removeBubble(s: Session) {
         removeView(s.bubble); s.bubble = null
     }
 
-    // ---------------------------------------------------------------- minimalkan, pulihkan, layar penuh, tutup
+    // ---------------------------------------------------------------- minimalkan, pulihkan, tutup
 
     private fun minimize(s: Session) {
         if (s.minimized) return
         s.minimized = true
-        s.systemMin = false
-        touch(s)
-        val cwin = s.cw
-        if (cwin != null) {
-            cwin.moveOff()
-            addBubble(s)
-            return
-        }
-        removeOverlays(s)
-        val sc = screen()
-        val off = Rect(s.bounds)
-        off.offsetTo(sc.x + dp(24), s.bounds.top)
-        requestResize(s, off)
+        s.cw?.moveOff()
         addBubble(s)
     }
 
     private fun restore(s: Session) {
         if (!s.minimized) return
         s.minimized = false
-        s.systemMin = false
-        touch(s)
         removeBubble(s)
-        val cwin = s.cw
-        if (cwin != null) {
-            cwin.moveBack()
-            return
-        }
-        io.execute { Shizu.exec("am start -n ${s.component} --windowingMode 5") }
-        requestResize(s, s.bounds)
-        addOverlays(s)
-    }
-
-    private fun maximize(s: Session) {
-        removeOverlays(s)
-        removeBubble(s)
-        sessions.remove(s)
-        io.execute { Shizu.exec("am start -n ${s.component} --windowingMode 1") }
-        maybeStop()
+        s.cw?.moveBack()
     }
 
     private fun close(s: Session) {
-        s.cw?.close()
-        removeOverlays(s)
         removeBubble(s)
         sessions.remove(s)
-        io.execute { Shizu.exec("am force-stop ${s.pkg}") }
+        val pkg = s.pkg
+        val cw = s.cw
+        // aplikasi dimatikan setelah jendela selesai menghilang dan layar virtual dilepas (tanpa kedipan hitam)
+        if (cw != null) cw.close { Shizu.exec("am force-stop $pkg") }
+        else io.execute { Shizu.exec("am force-stop $pkg") }
         maybeStop()
     }
 
     // ---------------------------------------------------------------- bubble untuk jendela yang diminimalkan
 
+    private val outlineColors = intArrayOf(
+        0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF2F80ED.toInt(), 0xFFE53935.toInt(), 0xFF2EAD5B.toInt(),
+    )
+    private var bubbleOnRight = true
+
+    private fun bubblePx(p: Prefs) = dp(when (p.bubbleSize) { 0 -> 44; 2 -> 68; else -> 56 })
+
+    /** Sisi layar yang dipakai handle sidebar, supaya bubble tidak menutupinya. */
+    private fun handleInset(p: Prefs, right: Boolean): Int {
+        if (!p.sidebarOn) return 0
+        val handleRight = p.sidebarSide != "left"
+        return if (handleRight == right) dp(p.handleThickness + 4) else 0
+    }
+
+    private fun bubbleX(p: Prefs, size: Int, right: Boolean): Int {
+        val sc = screen()
+        return if (right) sc.x - size - handleInset(p, true) else handleInset(p, false)
+    }
+
+    private fun bubbleLimitY(size: Int): IntRange {
+        val sc = screen()
+        val top = dp(64)
+        return top..max(top, sc.y - size - dp(120))
+    }
+
+    /** Posisi Y bebas terdekat dari [wanted] supaya bubble tidak menumpuk bubble lain. */
+    private fun freeY(self: Session?, x: Int, size: Int, wanted: Int): Int {
+        val range = bubbleLimitY(size)
+        val step = size + dp(10)
+        fun clash(y: Int) = sessions.any { o ->
+            val lp = o.bubbleLp
+            o !== self && o.bubble != null && lp != null && abs(lp.x - x) < size && abs(lp.y - y) < step
+        }
+        val base = wanted.coerceIn(range.first, range.last)
+        if (!clash(base)) return base
+        for (k in 1..16) {
+            val down = base + k * step
+            val up = base - k * step
+            if (down <= range.last && !clash(down)) return down
+            if (up >= range.first && !clash(up)) return up
+        }
+        return base
+    }
+
+    private fun bubbleBackground(p: Prefs, circle: Boolean, radius: Float) =
+        shape(Color.parseColor("#1C2430"), radius, dp(3), outlineColors[p.bubbleOutline.coerceIn(0, 4)], oval = circle)
+
     private fun addBubble(s: Session) {
         if (!Settings.canDrawOverlays(this)) return
         val p = Prefs(this)
-        val size = dp(when (p.bubbleSize) { 0 -> 44; 2 -> 68; else -> 56 })
+        val size = bubblePx(p)
         val circle = p.bubbleShape == "circle"
         val radius = dp(16).toFloat()
         val view = ImageView(this).apply {
             runCatching { setImageDrawable(packageManager.getApplicationIcon(s.pkg)) }
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val pad = dp(8)
+            val pad = dp(9)
             setPadding(pad, pad, pad, pad)
-            background = shape(Color.parseColor("#1C2430"), radius, dp(2), Color.WHITE, oval = circle)
+            background = bubbleBackground(p, circle, radius)
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, outline: Outline) {
@@ -892,18 +643,31 @@ class FloatService : Service() {
                     else outline.setRoundRect(0, 0, v.width, v.height, radius)
                 }
             }
-            elevation = dp(6).toFloat()
         }
-        val sc = screen()
-        val index = sessions.count { it.bubble != null }
-        val lp = overlayLp(size, size, sc.x - size - dp(8), dp(140) + index * (size + dp(12)))
+        val x = bubbleX(p, size, bubbleOnRight)
+        val y = freeY(s, x, size, dp(110))
+        val lp = overlayLp(size, size, x, y)
+        s.bubbleLp = lp
         view.setOnTouchListener(BubbleTouch(s, lp, size, p.snapToEdge))
         if (addView(view, lp)) {
             s.bubble = view
             view.scaleX = 0.3f; view.scaleY = 0.3f; view.alpha = 0f
             view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200)
                 .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+        } else {
+            s.bubbleLp = null
         }
+    }
+
+    private fun removeBubble(s: Session) {
+        removeView(s.bubble); s.bubble = null; s.bubbleLp = null
+    }
+
+    /** Gambar ulang semua bubble (warna garis, bentuk, ukuran berubah, atau layar diputar). */
+    private fun rebuildBubbles() {
+        val list = sessions.filter { it.bubble != null }
+        list.forEach { removeBubble(it) }
+        list.forEach { addBubble(it) }
     }
 
     private inner class BubbleTouch(
@@ -943,7 +707,7 @@ class FloatService : Service() {
                     when {
                         near -> close(s)
                         !moved -> { v.performClick(); restore(s) }
-                        snap -> snapToEdge(v)
+                        else -> settle(v)
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> hideTarget()
@@ -963,13 +727,22 @@ class FloatService : Service() {
             return dx * dx + dy * dy < limit * limit
         }
 
-        private fun snapToEdge(v: View) {
+        /** Menempel ke tepi terdekat (kalau diaktifkan) dan bergeser kalau menimpa bubble lain. */
+        private fun settle(v: View) {
             val sc = screen()
-            val target = if (lp.x + size / 2 < sc.x / 2) 0 else sc.x - size
-            ValueAnimator.ofInt(lp.x, target).apply {
-                duration = 180
+            val p = Prefs(this@FloatService)
+            val right = lp.x + size / 2 >= sc.x / 2
+            val tx = if (snap) { bubbleOnRight = right; bubbleX(p, size, right) } else lp.x.coerceIn(0, sc.x - size)
+            val ty = freeY(s, tx, size, lp.y)
+            val fx = lp.x
+            val fy = lp.y
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 200
+                interpolator = android.view.animation.DecelerateInterpolator()
                 addUpdateListener {
-                    lp.x = it.animatedValue as Int
+                    val t = it.animatedValue as Float
+                    lp.x = (fx + (tx - fx) * t).toInt()
+                    lp.y = (fy + (ty - fy) * t).toInt()
                     runCatching { wm.updateViewLayout(v, lp) }
                 }
                 start()
