@@ -544,10 +544,6 @@ class FloatService : Service() {
         }, 250)
     }
 
-    private fun removeBubble(s: Session) {
-        removeView(s.bubble); s.bubble = null
-    }
-
     // ---------------------------------------------------------------- minimalkan, pulihkan, tutup
 
     private fun minimize(s: Session) {
