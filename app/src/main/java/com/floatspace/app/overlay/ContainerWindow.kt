@@ -308,7 +308,34 @@ class ContainerWindow(
                 r = Shizu.exec("am start --display ${d.id} -n $component")
             }
             if (bad(r)) FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
+            // Beberapa aplikasi (mis. YouTube) menolak pindah dari layar utama kalau sudah berjalan: mulai ulang dari nol.
+            Thread { runCatching {
+                Thread.sleep(2200)
+                if (!closed && !onDisplay(d.id)) {
+                    FloatLog.add("$pkg belum tampil di layar ${d.id}, dimulai ulang dari nol")
+                    Shizu.exec("am force-stop $pkg")
+                    Thread.sleep(500)
+                    if (closed) return@runCatching
+                    var r2 = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n $component")
+                    if (bad(r2)) r2 = Shizu.exec("am start --display ${d.id} -n $component")
+                    Thread.sleep(2200)
+                    FloatLog.add("Setelah mulai ulang: " + if (onDisplay(d.id)) "tampil" else "tetap tidak tampil")
+                }
+            } }.start()
         }
+    }
+
+    /** Apakah ada aktivitas aplikasi ini di layar virtual [id]? Kalau format dump tak dikenali, anggap ya. */
+    private fun onDisplay(id: Int): Boolean {
+        val out = Shizu.exec("dumpsys activity activities", timeoutMs = 9000, log = false).out
+        val marks = Regex("Display #(\\d+)").findAll(out).toList()
+        if (marks.isEmpty()) return true
+        for ((i, m) in marks.withIndex()) {
+            if (m.groupValues[1].toIntOrNull() != id) continue
+            val end = if (i + 1 < marks.size) marks[i + 1].range.first else out.length
+            return out.substring(m.range.first, end).contains("$pkg/")
+        }
+        return false
     }
 
     private fun applyResize() {

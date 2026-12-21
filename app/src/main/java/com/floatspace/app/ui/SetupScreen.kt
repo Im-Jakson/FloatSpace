@@ -66,7 +66,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
         ScreenTitle("Setup")
         GlassCard {
             Text(
-                "Lakukan langkah ini sekali saja. Nama menu bisa sedikit beda di tiap merek HP; kalau tidak ketemu, ketik kata kuncinya di kolom cari Pengaturan.",
+                "Cukup sekali. Nama menu bisa beda di tiap HP; kalau tidak ketemu, cari kata kuncinya di Pengaturan.",
                 color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
         }
@@ -76,22 +76,22 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
             button = "Buka pengaturan izin",
         ) { open(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri(context))) }
         StepCard(
-            2, "Izinkan notifikasi", diag.notifications,
+            2, "Notifikasi", diag.notifications,
             listOf("Pengaturan, lalu Aplikasi, lalu **FloatSpace**.", "Ketuk **Notifikasi**.", "Nyalakan **Izinkan notifikasi**."),
-            note = "Dipakai untuk tombol matikan bubble. Di Android 13 ke atas biasanya muncul popup izin.",
+            note = "Untuk tombol matikan. Di Android 13 ke atas muncul popup izin.",
             button = "Izinkan notifikasi",
         ) {
             if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             else open(context, notifSettings)
         }
         StepCard(
-            3, "Jangan dibatasi baterai", batteryOk,
+            3, "Baterai tidak dibatasi", batteryOk,
             listOf(
                 "Ketuk tombol di bawah lalu pilih **Izinkan** pada dialog sistem.",
-                "Atau buka **Pengaturan**, **Aplikasi**, **FloatSpace**, **Penggunaan baterai**, lalu nyalakan **Izinkan aktivitas latar belakang**.",
-                "Kalau sudah kamu atur lewat menu HP, ketuk **Sudah kuatur manual**.",
+                "Atau: **Pengaturan**, **Aplikasi**, **FloatSpace**, **Penggunaan baterai**, nyalakan **Izinkan aktivitas latar belakang**.",
+                "Kalau sudah diatur lewat menu HP, ketuk **Sudah kuatur manual**.",
             ),
-            note = "Supaya sidebar dan bubble tidak ditutup sistem. Beberapa HP (realme, Oppo) punya pengaturan baterai sendiri yang tidak terbaca aplikasi, jadi ada tombol manual.",
+            note = "Supaya sidebar dan bubble tidak ditutup sistem. HP realme dan Oppo punya pengaturan baterai sendiri, jadi ada tombol manual.",
             button = "Izinkan lewat dialog sistem",
             secondButton = if (prefs.batteryManual) "Batalkan tanda manual" else "Sudah kuatur manual",
             onSecond = { prefs.updateBatteryManual(!prefs.batteryManual); onRefresh() },
@@ -104,13 +104,13 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
             )
         }
         StepCard(
-            4, "Aktifkan Shizuku", diag.shizukuGranted,
+            4, "Shizuku", diag.shizukuGranted,
             listOf(
                 "Pasang aplikasi **Shizuku** (Play Store atau github.com/RikkaApps/Shizuku).",
-                "Buka Shizuku lalu pilih **Mulai lewat debugging nirkabel** dan ikuti petunjuknya. Ulangi tiap HP restart.",
+                "Buka Shizuku, pilih **Mulai lewat debugging nirkabel**, ikuti petunjuknya. Ulangi tiap HP restart.",
                 "Kembali ke sini dan ketuk **Beri izin Shizuku**.",
             ),
-            note = "Dipakai untuk membuka jendela mengambang sungguhan dan mengatur posisi serta ukurannya. Mi-Freeform juga memakai Shizuku. Status: " +
+            note = "Membuat jendela mengambang sungguhan. WiFi hanya perlu sekali tiap HP restart. Status: " +
                 (if (!diag.shizukuInstalled) "belum terpasang" else if (!diag.shizukuRunning) "terpasang, belum dijalankan" else if (!diag.shizukuGranted) "jalan, belum diberi izin" else "siap"),
             button = if (!diag.shizukuInstalled) "Buka halaman Shizuku" else if (!diag.shizukuRunning) "Buka Shizuku" else "Beri izin Shizuku",
         ) {
@@ -132,9 +132,9 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Ketuk **Buka pengaturan aksesibilitas** di bawah.",
                 "Pilih **Aplikasi terpasang** atau **Layanan terpasang**, lalu **FloatSpace**.",
                 "Nyalakan saklarnya dan setujui izinnya.",
-                "Kalau saklar abu-abu: buka **Info aplikasi** FloatSpace, titik tiga di pojok, **Izinkan pengaturan terbatas**, lalu ulangi.",
+                "Kalau saklar abu-abu: **Info aplikasi** FloatSpace, titik tiga di pojok, **Izinkan pengaturan terbatas**, lalu ulangi.",
             ),
-            note = "Menjaga sidebar tetap hidup walau FloatSpace dihapus dari recents, dan memunculkannya lagi saat pindah aplikasi atau game. FloatSpace tidak membaca isi layar. Status: " +
+            note = "Menjaga sidebar tetap hidup dan muncul lagi saat pindah aplikasi atau game. Tidak membaca isi layar. Kalau sistem mematikannya, FloatSpace menyalakannya lagi otomatis lewat Shizuku. Status: " +
                 (if (diag.accessibility) "aktif" else "belum aktif"),
             button = "Buka pengaturan aksesibilitas",
             secondButton = "Buka info aplikasi",
@@ -148,13 +148,13 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 Text("Cek perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(start = 10.dp))
             }
             Spacer(Modifier.height(8.dp))
-            DiagRow("Izin tampil di atas aplikasi", if (diag.overlay) "Aktif" else "Belum", diag.overlay)
+            DiagRow("Tampil di atas aplikasi", if (diag.overlay) "Aktif" else "Belum", diag.overlay)
             DiagRow("Notifikasi", if (diag.notifications) "Aktif" else "Belum", diag.notifications)
             DiagRow("Baterai tidak dibatasi", if (diag.battery) "Ya" else if (prefs.batteryManual) "Ditandai manual" else "Belum", batteryOk)
             DiagRow("Shizuku", if (diag.shizukuGranted) "Siap" else if (diag.shizukuRunning) "Belum diberi izin" else if (diag.shizukuInstalled) "Belum dijalankan" else "Belum terpasang", diag.shizukuGranted)
             DiagRow("Aksesibilitas", if (diag.accessibility) "Aktif" else "Belum aktif", diag.accessibility)
-            DiagRow("Aktivitas di display sekunder", if (diag.secondaryDisplay) "Tersedia" else "Tidak ada", diag.secondaryDisplay)
-            DiagRow("Jumlah display", diag.displayCount.toString(), true)
+            DiagRow("Layar virtual", if (diag.secondaryDisplay) "Tersedia" else "Tidak ada", diag.secondaryDisplay)
+            DiagRow("Jumlah layar", diag.displayCount.toString(), true)
             DiagRow("Android", diag.androidVersion, true)
             DiagRow("Perangkat", diag.device, true)
             Button(
@@ -167,7 +167,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
             SectionLabel("Log jendela mengambang")
             val log = FloatLog.dump()
             Text(
-                if (log.isBlank()) "Belum ada. Buka aplikasi dari sidebar atau tab Aplikasi, lalu ketuk Periksa ulang." else log,
+                if (log.isBlank()) "Kosong. Buka aplikasi dari sidebar, lalu ketuk Periksa ulang." else log,
                 fontSize = 11.sp, lineHeight = 15.sp, color = Muted, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {

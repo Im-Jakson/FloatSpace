@@ -1,5 +1,13 @@
 # Catatan perubahan
 
+## 0.7.2-beta.1
+- Aksesibilitas menyala lagi otomatis (lewat Shizuku) kalau sistem mematikannya, dicek tiap 15 detik selama sidebar aktif. Layanan juga tidak lagi bisa crash saat dihentikan, dan crash dicatat ke Setup > Log.
+- YouTube dan aplikasi lain yang tidak mau pindah ke jendela: dicek 2 detik setelah dibuka, kalau belum tampil di layar virtual dimulai ulang dari nol.
+- Keyboard: pilihan di Setelan, di dalam jendela atau di luar jendela.
+- Dock bisa diatur: ukuran tombol, lebar, dan panjang maksimal; kalau aplikasi lebih banyak dari panjang dock, bisa digulir.
+- Warna garis bubble lebih pekat dan lebih tebal.
+- Semua teks dirapikan: lebih pendek dan seragam.
+
 ## 0.7.1-beta.1
 - Perbaikan utama: semua aplikasi hitam di 0.7.0 karena opsi peluncuran tidak dikenal Android. Sekarang memakai flag numerik, dan kalau gagal diulang dengan perintah polos.
 - Menu keyboard dihapus; keyboard otomatis tampil di dalam jendela.

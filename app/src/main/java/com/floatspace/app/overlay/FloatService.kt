@@ -37,6 +37,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.floatspace.app.MainActivity
+import com.floatspace.app.data.A11yAuto
 import com.floatspace.app.data.FloatLog
 import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.Shizu
@@ -61,7 +62,18 @@ import kotlin.math.min
 class FloatService : Service() {
     private lateinit var wm: WindowManager
     private val main = Handler(Looper.getMainLooper())
-    private val io: ExecutorService = Executors.newSingleThreadExecutor()
+    /** Satu thread; tugas yang datang setelah layanan berhenti diabaikan (tidak membuat proses crash). */
+    private val io: ExecutorService = java.util.concurrent.ThreadPoolExecutor(
+        1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+        java.util.concurrent.LinkedBlockingQueue(), java.util.concurrent.ThreadPoolExecutor.DiscardPolicy(),
+    )
+    private val a11yCheck = object : Runnable {
+        override fun run() {
+            if (stopping) return
+            if (Prefs(this@FloatService).sidebarOn) io.execute { runCatching { A11yAuto.ensure(this@FloatService) } }
+            main.postDelayed(this, 15_000)
+        }
+    }
     private val sessions = CopyOnWriteArrayList<Session>()
     private var handleView: View? = null
     private var handleLp: WindowManager.LayoutParams? = null
@@ -102,6 +114,7 @@ class FloatService : Service() {
             startForeground(NOTIF_ID, notification)
         }
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
+        main.postDelayed(a11yCheck, 1500)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -131,8 +144,9 @@ class FloatService : Service() {
 
     override fun onDestroy() {
         if (!stopping && Prefs(this).sidebarOn) RestartReceiver.schedule(this, 1500)
+        main.removeCallbacks(a11yCheck)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
-        teardown()
+        runCatching { teardown() }
         io.shutdown()
         super.onDestroy()
     }
@@ -322,9 +336,9 @@ class FloatService : Service() {
         val left = p.sidebarSide == "left"
         val sc = screen()
         val pm = packageManager
-        val pref = dp(intArrayOf(40, 46, 54)[p.sidebarSize.coerceIn(0, 2)])
+        val pref = dp(p.dockButton.coerceIn(32, 64))
         val gap = dp(8)
-        val pad = dp(10)
+        val pad = dp(p.dockPadding.coerceIn(4, 28))
 
         class Entry(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable)
         val entries = p.sidebarApps.mapNotNull { pkg ->
@@ -332,9 +346,9 @@ class FloatService : Service() {
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             Entry(pkg, label, icon)
         }
-        val maxH = (sc.y * 0.8f).toInt()
+        val maxH = (sc.y * p.dockLength.coerceIn(30, 95) / 100f).toInt()
         val cols = 1
-        val circle = if (sc.x > sc.y) max(dp(36), (pref * 0.9f).toInt()) else pref
+        val circle = pref
         val total = entries.size + 1
         val rows = total
 
@@ -560,7 +574,7 @@ class FloatService : Service() {
     // ---------------------------------------------------------------- bubble untuk jendela yang diminimalkan
 
     private val outlineColors = intArrayOf(
-        0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF2F80ED.toInt(), 0xFFE53935.toInt(), 0xFF2EAD5B.toInt(),
+        0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF1E6BFF.toInt(), 0xFFFF1F1F.toInt(), 0xFF00C853.toInt(),
     )
     private var bubbleOnRight = true
 
@@ -604,7 +618,7 @@ class FloatService : Service() {
     }
 
     private fun bubbleBackground(p: Prefs, circle: Boolean, radius: Float) =
-        shape(Color.parseColor("#1C2430"), radius, dp(3), outlineColors[p.bubbleOutline.coerceIn(0, 4)], oval = circle)
+        shape(Color.parseColor("#1C2430"), radius, dp(4), outlineColors[p.bubbleOutline.coerceIn(0, 4)], oval = circle)
 
     private fun addBubble(s: Session) {
         if (!Settings.canDrawOverlays(this)) return

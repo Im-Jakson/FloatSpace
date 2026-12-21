@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.7.1-beta.1"
+const val VERSION_LABEL = "0.7.2-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -61,6 +61,7 @@ fun wallpaperName(key: String) = when (key) {
 fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var about by remember { mutableStateOf(false) }
+    var kbDialog by remember { mutableStateOf(false) }
     val pending = listOf(diag.overlay, diag.notifications, diag.battery || prefs.batteryManual, diag.shizukuGranted, diag.accessibility).count { !it }
     val sizeNames = listOf("kecil", "sedang", "besar")
     Column(
@@ -84,6 +85,8 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
                 (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Keyboard", if (prefs.keyboardInside) "Di dalam jendela" else "Di luar jendela") { kbDialog = true }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF3A8FD9), Icons.Rounded.Opacity, "Transparansi", listOf("Pekat", "Sedang", "Bening")[prefs.glass]) {
                 prefs.updateGlass((prefs.glass + 1) % 3)
             }
@@ -93,13 +96,31 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             SettingRow(Color(0xFF5B6270), Icons.Rounded.Info, "Tentang FloatSpace", "Versi $VERSION_LABEL") { about = true }
         }
     }
+    if (kbDialog) {
+        AlertDialog(
+            onDismissRequest = { kbDialog = false },
+            title = { Text("Keyboard") },
+            text = {
+                Column {
+                    Text("Pilih tempat keyboard muncul saat mengetik di jendela mengambang.")
+                    TextButton(onClick = { prefs.updateKeyboardInside(true); kbDialog = false }) {
+                        Text((if (prefs.keyboardInside) "● " else "○ ") + "Di dalam jendela")
+                    }
+                    TextButton(onClick = { prefs.updateKeyboardInside(false); kbDialog = false }) {
+                        Text((if (!prefs.keyboardInside) "● " else "○ ") + "Di luar jendela (di bawah layar)")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { kbDialog = false }) { Text("Tutup") } },
+        )
+    }
     if (about) {
         AlertDialog(
             onDismissRequest = { about = false },
             title = { Text("FloatSpace $VERSION_LABEL") },
             text = {
                 Column {
-                    Text("Versi beta untuk menguji jendela mengambang di berbagai HP. Hasil bisa beda tiap merek dan versi Android.")
+                    Text("Versi beta untuk menguji jendela mengambang. Hasil bisa beda di tiap HP.")
                     TextButton(onClick = { openLink(context, SAWERIA_URL) }) { Text("Traktir aku (Saweria)") }
                 }
             },
