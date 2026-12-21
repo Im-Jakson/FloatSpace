@@ -40,8 +40,8 @@ class Prefs(context: Context) {
         private set
     var handleThickness by mutableIntStateOf(sp.getInt(KEY_HANDLE_THICK, 13))
         private set
-    var keyboardInside by mutableStateOf(sp.getBoolean(KEY_IME, true))
-        private set
+    /** Keyboard selalu tampil di dalam jendela (tidak ada menunya). */
+    val keyboardInside: Boolean get() = true
 
     val sidebarApps = mutableStateListOf<String>().apply {
         addAll((sp.getString(KEY_SIDEBAR_APPS, "") ?: "").split("|").filter { it.isNotBlank() })
@@ -102,7 +102,6 @@ class Prefs(context: Context) {
     fun updateBubbleOutline(v: Int) { bubbleOutline = v; sp.edit().putInt(KEY_OUTLINE, v).apply() }
     fun updateHandleLength(v: Int) { handleLength = v; sp.edit().putInt(KEY_HANDLE_LEN, v).apply() }
     fun updateHandleThickness(v: Int) { handleThickness = v; sp.edit().putInt(KEY_HANDLE_THICK, v).apply() }
-    fun updateKeyboardInside(v: Boolean) { keyboardInside = v; sp.edit().putBoolean(KEY_IME, v).apply() }
 
     companion object {
         const val NAME = "floatspace_preferences"
@@ -118,7 +117,6 @@ class Prefs(context: Context) {
         private const val KEY_OUTLINE = "bubble_outline"
         private const val KEY_HANDLE_LEN = "handle_length"
         private const val KEY_HANDLE_THICK = "handle_thickness"
-        private const val KEY_IME = "keyboard_inside"
         private const val KEY_SIDEBAR_APPS = "sidebar_apps"
         private const val KEY_SIDEBAR_ON = "sidebar_on"
         private const val KEY_SIDEBAR_SIDE = "sidebar_side"

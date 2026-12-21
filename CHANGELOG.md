@@ -1,5 +1,12 @@
 # Catatan perubahan
 
+## 0.7.1-beta.1
+- Perbaikan utama: semua aplikasi hitam di 0.7.0 karena opsi peluncuran tidak dikenal Android. Sekarang memakai flag numerik, dan kalau gagal diulang dengan perintah polos.
+- Menu keyboard dihapus; keyboard otomatis tampil di dalam jendela.
+- Dock kembali satu kolom yang bisa digulir, muncul di tengah layar (tegak maupun landscape).
+- Bubble menempel rapat ke tepi kiri maupun kanan.
+- Layar virtual tidak lagi mencoba mode aman (ditolak sistem).
+
 ## 0.7.0-beta.1
 - Tutup jendela tanpa kedipan hitam: aplikasi baru dimatikan setelah animasi selesai dan layar virtual dilepas.
 - Bubble tidak lagi menumpuk: tiap bubble dapat slot kosong, bergeser otomatis kalau dijatuhkan di atas bubble lain, dan tidak menutupi garis sidebar.

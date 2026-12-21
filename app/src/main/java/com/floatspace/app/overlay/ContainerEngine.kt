@@ -28,7 +28,6 @@ object ContainerEngine {
     private const val SHELL_PKG = "com.android.shell"
 
     private const val F_PUBLIC = 1
-    private const val F_SECURE = 1 shl 2
     private const val F_OWN_CONTENT_ONLY = 1 shl 3
     private const val F_SUPPORTS_TOUCH = 1 shl 6
     private const val F_DESTROY_ON_REMOVAL = 1 shl 8
@@ -112,8 +111,6 @@ object ContainerEngine {
                 return null
             }
             val sets = listOf(
-                F_SECURE or F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED or
-                    F_OWN_DISPLAY_GROUP or F_ALWAYS_UNLOCKED or F_OWN_FOCUS,
                 F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED or
                     F_OWN_DISPLAY_GROUP or F_ALWAYS_UNLOCKED or F_OWN_FOCUS,
                 F_PUBLIC or F_OWN_CONTENT_ONLY or F_SUPPORTS_TOUCH or F_DESTROY_ON_REMOVAL or F_TRUSTED,

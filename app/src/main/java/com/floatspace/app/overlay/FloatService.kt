@@ -332,24 +332,11 @@ class FloatService : Service() {
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             Entry(pkg, label, icon)
         }
-        val total = entries.size + 1 // + tombol tambah
-        val maxH = sc.y - dp(40)
-        val maxW = (sc.x * 0.5f).toInt()
-
-        var cols = 1
-        var circle = pref
-        var fits = false
-        search@ for (c in 1..4) {
-            for (f in floatArrayOf(1f, 0.9f, 0.8f, 0.7f)) {
-                val size = max(dp(32), (pref * f).toInt())
-                val rows = (total + c - 1) / c
-                val h = rows * size + (rows - 1) * gap + 2 * pad
-                val w = c * size + (c - 1) * gap + 2 * pad
-                if (h <= maxH && w <= maxW) { cols = c; circle = size; fits = true; break@search }
-            }
-        }
-        if (!fits) { cols = if (sc.x > sc.y) 3 else 1; circle = max(dp(32), (pref * 0.8f).toInt()) }
-        val rows = (total + cols - 1) / cols
+        val maxH = (sc.y * 0.8f).toInt()
+        val cols = 1
+        val circle = if (sc.x > sc.y) max(dp(36), (pref * 0.9f).toInt()) else pref
+        val total = entries.size + 1
+        val rows = total
 
         fun disc(content: View, onClick: () -> Unit, onLong: (() -> Unit)? = null): View {
             val d = FrameLayout(this).apply {
@@ -420,8 +407,7 @@ class FloatService : Service() {
         val panelW = cols * circle + (cols - 1) * gap + 2 * pad
         val contentH = rows * circle + (rows - 1) * gap + 2 * pad
         val ph = min(contentH, maxH)
-        val handleCenter = (handleLp?.y ?: (sc.y * 0.36f).toInt()) + (handleLp?.height ?: dp(110)) / 2
-        val top = (handleCenter - ph / 2).coerceIn(dp(20), max(dp(20), sc.y - ph - dp(20)))
+        val top = ((sc.y - ph) / 2).coerceAtLeast(dp(12))
         val lp = overlayLp(panelW, ph, dp(6), top, (if (left) Gravity.START else Gravity.END) or Gravity.TOP, watchOutside = true)
         if (addView(root, lp)) {
             panelView = root
@@ -584,7 +570,7 @@ class FloatService : Service() {
     private fun handleInset(p: Prefs, right: Boolean): Int {
         if (!p.sidebarOn) return 0
         val handleRight = p.sidebarSide != "left"
-        return if (handleRight == right) dp(p.handleThickness + 4) else 0
+        return 0
     }
 
     private fun bubbleX(p: Prefs, size: Int, right: Boolean): Int {

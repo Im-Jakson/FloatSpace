@@ -299,10 +299,15 @@ class ContainerWindow(
             if (closed) { ContainerEngine.release(d); return@execute }
             vd = d
             if (imeInside) ContainerEngine.setImeLocal(d)
-            val r = Shizu.exec("am start --display ${d.id} --activity-new-task --activity-multiple-task -n $component")
-            if (r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)) {
-                FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
+            fun bad(r: com.floatspace.app.data.ShellResult) =
+                r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)
+            // NEW_TASK | MULTIPLE_TASK supaya aplikasi yang sudah jalan tidak ketarik ke layar utama
+            var r = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n $component")
+            if (bad(r)) {
+                FloatLog.add("Peluncuran dengan flag gagal, coba polos")
+                r = Shizu.exec("am start --display ${d.id} -n $component")
             }
+            if (bad(r)) FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
         }
     }
 
