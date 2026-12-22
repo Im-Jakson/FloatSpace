@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.9.0-beta.1
+- Mesin jendela pindah ke server Shizuku di luar aplikasi: layar virtual dan aplikasi di dalamnya tetap hidup walau FloatSpace dihapus dari recents, dan jendelanya muncul lagi saat FloatSpace hidup kembali.
+- Penjaga bisa menghidupkan lagi FloatSpace (sebelumnya ditolak sistem).
+- Jendela mengikuti arah aplikasi: landscape saat aplikasi landscape, potret saat potret.
+- Urutan menu Setelan: Setup, Bubble, Sidebar, Keyboard, Wallpaper, Tentang.
+
 ## 0.8.0-beta.1
 - Aplikasi yang berubah dari potret ke landscape di dalam jendela otomatis ikut, tanpa hilang.
 - Menu Transparansi dan Bahasa dihapus, tampilan garis sidebar disederhanakan, teks dipersingkat.

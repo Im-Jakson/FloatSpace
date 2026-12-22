@@ -42,6 +42,7 @@ import com.floatspace.app.data.Watchdog
 import com.floatspace.app.data.FloatLog
 import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.Shizu
+import com.floatspace.app.server.ServerLink
 import com.floatspace.app.launch.FloatLauncher
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
@@ -108,6 +109,7 @@ class FloatService : Service() {
         var bubbleLp: WindowManager.LayoutParams? = null
         var cw: ContainerWindow? = null
         var landscape = false
+        var lastAct = ""
     }
 
     // ---------------------------------------------------------------- siklus hidup
@@ -128,11 +130,43 @@ class FloatService : Service() {
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
         main.postDelayed(a11yCheck, 1500)
         main.postDelayed(jumpCheck, 2000)
+        ServerLink.onConnected = { io.execute { runCatching { adoptAll() } } }
+        io.execute { ServerLink.connect(this) }
+    }
+
+    /** Server masih menyimpan layar virtual dari sesi sebelumnya (aplikasi sempat mati): tampilkan jendelanya lagi. */
+    private fun adoptAll() {
+        val srv = ServerLink.srv ?: return
+        val lines = srv.list().lines().filter { it.isNotBlank() }
+        for (ln in lines) {
+            val p = ln.split('|')
+            if (p.size < 5 || !p[1].startsWith("FloatSpace-")) continue
+            val id = p[0].toIntOrNull() ?: continue
+            val pkg = p[1].removePrefix("FloatSpace-")
+            if (sessions.any { it.pkg == pkg }) continue
+            val w = p[2].toIntOrNull() ?: continue
+            val h = p[3].toIntOrNull() ?: continue
+            val dpi = p[4].toIntOrNull() ?: continue
+            main.post { openAdopted(pkg, id, w, h, dpi) }
+        }
+    }
+
+    private fun openAdopted(pkg: String, id: Int, w: Int, h: Int, dpi: Int) {
+        if (sessions.any { it.pkg == pkg }) return
+        val component = packageManager.getLaunchIntentForPackage(pkg)?.component?.flattenToShortString() ?: return
+        val s = Session(pkg, pkg, component)
+        s.landscape = w > h
+        val r = fit(screen(), sessions.size, s.landscape)
+        val cw = ContainerWindow(this, wm, main, io, pkg, component, containerListener, id, w, h, dpi)
+        s.cw = cw
+        FloatLog.add("Jendela $pkg dipulihkan dari server (layar $id)")
+        if (cw.show(r.width(), r.height(), r.left, r.top)) sessions.add(s)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val trusted = intent?.getStringExtra(EXTRA_TOKEN) == token(this)
         when (intent?.action) {
-            ACTION_STOP -> {
+            ACTION_STOP -> if (trusted) {
                 stopping = true
                 Prefs(this).updateSidebarOn(false)
                 io.execute { runCatching { Watchdog.stop() } }
@@ -140,7 +174,7 @@ class FloatService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_OPEN -> intent?.getStringExtra(EXTRA_PKG)?.let { openApp(it) }
+            ACTION_OPEN -> if (trusted) intent?.getStringExtra(EXTRA_PKG)?.let { openApp(it) }
             ACTION_REFRESH -> if (handleView?.isAttachedToWindow == true || panelView != null) return START_STICKY
         }
         renderSidebar()
@@ -157,7 +191,15 @@ class FloatService : Service() {
         main.removeCallbacks(a11yCheck)
         main.removeCallbacks(jumpCheck)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
-        runCatching { teardown() }
+        if (stopping || !Prefs(this).sidebarOn) {
+            runCatching { teardown() }
+        } else {
+            // Layanan dimatikan sistem: lepas jendela saja, layar virtual tetap di server dan dipulihkan nanti.
+            RestartReceiver.schedule(this, 1500)
+            removeSidebar(); hideTarget()
+            sessions.toList().forEach { removeBubble(it); it.cw?.detach() }
+            sessions.clear()
+        }
         io.shutdown()
         super.onDestroy()
     }
@@ -165,7 +207,7 @@ class FloatService : Service() {
     private fun buildNotification(): Notification {
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), flags)
-        val stop = PendingIntent.getService(this, 1, Intent(this, FloatService::class.java).setAction(ACTION_STOP), flags)
+        val stop = PendingIntent.getService(this, 1, Intent(this, FloatService::class.java).setAction(ACTION_STOP).putExtra(EXTRA_TOKEN, token(this)), flags)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_more)
             .setContentTitle("FloatSpace Aktif")
@@ -607,27 +649,67 @@ class FloatService : Service() {
     }
 
     private var lastTop0 = ""
-    private var jumpBusy = false
+    private var watchBusy = false
     private val jumpCheck = object : Runnable {
         override fun run() {
             if (stopping) return
-            val live = sessions.filter { it.cw?.displayId() != null }
-            val recent = live.any { System.currentTimeMillis() - (it.cw?.lastTouch ?: 0L) < 5000 }
-            if (recent && !jumpBusy) {
-                jumpBusy = true
-                io.execute { try { pullJumped(live) } catch (_: Throwable) {} finally { jumpBusy = false } }
+            val live = sessions.filter { !it.minimized && it.cw?.displayId() != null }
+            if (live.isNotEmpty() && !watchBusy) {
+                watchBusy = true
+                io.execute {
+                    try {
+                        val out = Shizu.exec("dumpsys activity activities", timeoutMs = 9000, log = false).out
+                        syncOrientation(out, live)
+                        val recent = live.any { System.currentTimeMillis() - (it.cw?.lastTouch ?: 0L) < 5000 }
+                        if (recent) pullJumped(out, live)
+                    } catch (_: Throwable) {
+                    } finally { watchBusy = false }
+                }
             }
-            main.postDelayed(this, 1200)
+            main.postDelayed(this, 1500)
+        }
+    }
+
+    private fun displaySection(out: String, id: Int): String? {
+        val marks = Regex("Display #(\\d+)").findAll(out).toList()
+        for ((i, m) in marks.withIndex()) {
+            if (m.groupValues[1].toIntOrNull() != id) continue
+            val end = if (i + 1 < marks.size) marks[i + 1].range.first else out.length
+            return out.substring(m.range.first, end)
+        }
+        return null
+    }
+
+    /** Jendela mengikuti arah aplikasi: kalau aktivitas yang tampil minta landscape, jendela jadi landscape, dan sebaliknya. */
+    private fun syncOrientation(out: String, live: List<Session>) {
+        for (s in live) {
+            val id = s.cw?.displayId() ?: continue
+            val sec = displaySection(out, id) ?: continue
+            val rec = Regex("ResumedActivity: ActivityRecord\\{\\S+ u\\d+ ([\\w.]+)/(\\S+) t\\d+").find(sec) ?: continue
+            val comp = rec.groupValues[1] + "/" + rec.groupValues[2]
+            if (comp == s.lastAct) continue
+            s.lastAct = comp
+            val so = runCatching {
+                val full = if (rec.groupValues[2].startsWith(".")) rec.groupValues[1] + rec.groupValues[2] else rec.groupValues[2]
+                packageManager.getActivityInfo(android.content.ComponentName(rec.groupValues[1], full), 0).screenOrientation
+            }.getOrDefault(-1)
+            val fromDump = Regex("(?i)(reqorient|requestedorientation|screenorientation)[=: ]+\\S*").findAll(sec)
+                .map { it.value.lowercase() }.firstOrNull { it.contains("landscape") || it.contains("portrait") }
+            val want: Boolean? = when {
+                so in intArrayOf(0, 6, 8, 11) -> true
+                so in intArrayOf(1, 7, 9, 12) -> false
+                fromDump != null -> fromDump.contains("landscape")
+                else -> null
+            }
+            FloatLog.add("Orientasi ${s.pkg}: $comp manifest=$so dump=${fromDump ?: "-"} -> ${want ?: "tetap"}")
+            val w = s.cw ?: continue
+            if (want != null && want != s.landscape) main.post { containerListener.onOrientation(w, want) }
         }
     }
 
     /** Aplikasi yang dibuka dari dalam jendela (pemilih file dll) kadang muncul di layar utama; tarik ke layar jendela yang sama. */
-    private fun pullJumped(live: List<Session>) {
-        val out = Shizu.exec("dumpsys activity activities", timeoutMs = 9000, log = false).out
-        val marks = Regex("Display #(\\d+)").findAll(out).toList()
-        val m0 = marks.firstOrNull { it.groupValues[1] == "0" } ?: return
-        val end = marks.firstOrNull { it.range.first > m0.range.first }?.range?.first ?: out.length
-        val sec = out.substring(m0.range.first, end)
+    private fun pullJumped(out: String, live: List<Session>) {
+        val sec = displaySection(out, 0) ?: return
         val rec = Regex("ResumedActivity: ActivityRecord\\{\\S+ u\\d+ ([\\w.]+)/(\\S+) t(\\d+)").find(sec) ?: return
         val pkg = rec.groupValues[1]
         val cls = rec.groupValues[2]
@@ -639,10 +721,11 @@ class FloatService : Service() {
         val s = live.maxByOrNull { it.cw?.lastTouch ?: 0L } ?: return
         if (pkg == s.pkg) return
         val id = s.cw?.displayId() ?: return
-        FloatLog.add("$pkg muncul di layar utama, dipindah ke jendela ${s.pkg}")
         val r = Shizu.exec("am display move-stack $task $id", log = false)
+        FloatLog.add("$pkg muncul di layar utama, dipindah ke jendela ${s.pkg}: kode ${r.code} ${r.out.trim().take(100)}")
         if (r.out.contains("Error", true) || r.out.contains("Exception", true) || r.code != 0) {
-            Shizu.exec("am start --display $id -n '$pkg/$cls'", log = false)
+            val r2 = Shizu.exec("am start --display $id -n '$pkg/$cls'", log = false)
+            FloatLog.add("Cadangan: luncurkan di layar $id: kode ${r2.code} ${r2.out.trim().take(100)}")
         }
     }
 
@@ -845,6 +928,13 @@ class FloatService : Service() {
         private const val ACTION_OPEN = "com.floatspace.app.action.OPEN"
         private const val ACTION_REFRESH = "com.floatspace.app.action.REFRESH"
         private const val EXTRA_PKG = "pkg"
+        private const val EXTRA_TOKEN = "token"
+
+        /** Kunci acak milik aplikasi ini, supaya aplikasi lain tidak bisa menyuruh layanan berhenti atau membuka aplikasi. */
+        private fun token(context: Context): String {
+            val sp = context.getSharedPreferences("fs_sec", Context.MODE_PRIVATE)
+            return sp.getString("t", null) ?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("t", it).apply() }
+        }
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, FloatService::class.java))
@@ -863,7 +953,7 @@ class FloatService : Service() {
 
         fun open(context: Context, pkg: String) {
             context.startForegroundService(
-                Intent(context, FloatService::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_PKG, pkg),
+                Intent(context, FloatService::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_PKG, pkg).putExtra(EXTRA_TOKEN, token(context)),
             )
         }
     }

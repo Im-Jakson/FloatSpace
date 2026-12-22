@@ -17,7 +17,7 @@ import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
 /** Satu layar virtual yang menampung satu aplikasi. */
-class VDisplay(val id: Int, val callback: Any, val dm: Any, var w: Int, var h: Int, var dpi: Int)
+class VDisplay(val id: Int, val callback: Any, val dm: Any, var w: Int, var h: Int, var dpi: Int, val remote: Boolean = false)
 
 /**
  * Mesin jendela "kontainer": aplikasi dijalankan di layar virtual (dibuat dengan izin shell lewat
@@ -36,6 +36,8 @@ object ContainerEngine {
     private const val F_ALWAYS_UNLOCKED = 1 shl 12
     private const val F_OWN_FOCUS = 1 shl 14
 
+    /** true saat berjalan di proses server (sudah izin shell, tidak perlu ShizukuBinderWrapper). */
+    @Volatile var direct = false
     private var bypassed = false
     private var dmCache: Any? = null
     private var inputCache: Any? = null
@@ -55,7 +57,7 @@ object ContainerEngine {
     private fun stubOf(binderName: String, iface: String): Any {
         val raw = SystemServiceHelper.getSystemService(binderName)
             ?: throw IllegalStateException("layanan $binderName tidak ditemukan")
-        val wrapped = ShizukuBinderWrapper(raw)
+        val wrapped = if (direct) raw else ShizukuBinderWrapper(raw)
         val stub = Class.forName("$iface\$Stub")
         return stub.getMethod("asInterface", IBinder::class.java).invoke(null, wrapped)!!
     }
@@ -100,7 +102,7 @@ object ContainerEngine {
     }
 
     /** Buat layar virtual. Jangan panggil dari thread utama. */
-    fun create(name: String, w: Int, h: Int, dpi: Int, surface: Surface): VDisplay? {
+    fun createLocal(name: String, w: Int, h: Int, dpi: Int, surface: Surface): VDisplay? {
         return try {
             bypass()
             val dm = dm()
@@ -152,7 +154,7 @@ object ContainerEngine {
      * Keyboard tampil di dalam layar virtual (ikut tergambar di jendela), bukan di bawah layar utama.
      * Memakai kebijakan IME layar "lokal". Mengembalikan true kalau berhasil.
      */
-    fun setImeLocal(vd: VDisplay): Boolean = try {
+    fun setImeLocalLocal(vd: VDisplay): Boolean = try {
         bypass()
         val wmSvc = stubOf("window", "android.view.IWindowManager")
         val m = wmSvc.javaClass.methods.firstOrNull {
@@ -167,7 +169,7 @@ object ContainerEngine {
     }
 
     /** Kunci rotasi layar virtual di [rotation] (0 = tegak) supaya isinya tidak diputar miring. */
-    fun freezeRotation(vd: VDisplay, rotation: Int): Boolean = try {
+    fun freezeRotationLocal(vd: VDisplay, rotation: Int): Boolean = try {
         bypass()
         val wmSvc = stubOf("window", "android.view.IWindowManager")
         val m = wmSvc.javaClass.methods.firstOrNull { it.name == "freezeDisplayRotation" }
@@ -193,15 +195,15 @@ object ContainerEngine {
         false
     }
 
-    fun resize(vd: VDisplay, w: Int, h: Int, dpi: Int) {
+    fun resizeLocal(vd: VDisplay, w: Int, h: Int, dpi: Int) {
         if (call(vd, "resizeVirtualDisplay", w, h, dpi)) { vd.w = w; vd.h = h; vd.dpi = dpi }
     }
 
-    fun setSurface(vd: VDisplay, surface: Surface?) {
+    fun setSurfaceLocal(vd: VDisplay, surface: Surface?) {
         call(vd, "setVirtualDisplaySurface", surface)
     }
 
-    fun release(vd: VDisplay) {
+    fun releaseLocal(vd: VDisplay) {
         if (call(vd, "releaseVirtualDisplay")) FloatLog.add("Layar virtual ${vd.id} dilepas")
     }
 
@@ -227,7 +229,7 @@ object ContainerEngine {
     private var inputErrors = 0
 
     /** Teruskan sentuhan (sudah dalam piksel layar virtual) ke layar virtual. [ev] akan didaur ulang. */
-    fun injectTouch(vd: VDisplay, ev: MotionEvent) {
+    fun injectTouchLocal(vd: VDisplay, ev: MotionEvent) {
         inputHandler.post {
             try {
                 if (prepareInput()) {
@@ -237,6 +239,65 @@ object ContainerEngine {
                 }
             } catch (t: Throwable) {
                 if (inputErrors++ < 3) FloatLog.add("Injeksi sentuhan gagal: " + describe(t))
+            } finally {
+                ev.recycle()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- pintu masuk: server kalau ada, kalau tidak lokal
+
+    private inline fun <T> viaServer(vd: VDisplay, fallback: T, block: (com.floatspace.app.server.IFloatServer) -> T): T {
+        val s = com.floatspace.app.server.ServerLink.srv ?: return fallback
+        return try { block(s) } catch (t: Throwable) { com.floatspace.app.server.ServerLink.lost(t); fallback }
+    }
+
+    fun create(name: String, w: Int, h: Int, dpi: Int, surface: Surface): VDisplay? {
+        val s = com.floatspace.app.server.ServerLink.await(2500)
+        if (s != null) {
+            try {
+                val id = s.create(name, w, h, dpi, surface)
+                com.floatspace.app.server.ServerLink.pullLog()
+                if (id > 0) return VDisplay(id, Unit, Unit, w, h, dpi, true)
+                FloatLog.add("Server gagal membuat layar, pakai cara lokal")
+            } catch (t: Throwable) {
+                com.floatspace.app.server.ServerLink.lost(t)
+            }
+        } else {
+            FloatLog.add("Server Shizuku belum tersambung, pakai cara lokal")
+        }
+        return createLocal(name, w, h, dpi, surface)
+    }
+
+    fun setImeLocal(vd: VDisplay): Boolean =
+        if (!vd.remote) setImeLocalLocal(vd) else viaServer(vd, false) { it.imeLocal(vd.id) }
+
+    fun freezeRotation(vd: VDisplay, rotation: Int): Boolean =
+        if (!vd.remote) freezeRotationLocal(vd, rotation) else viaServer(vd, false) { it.freeze(vd.id, rotation) }
+
+    fun resize(vd: VDisplay, w: Int, h: Int, dpi: Int) {
+        if (!vd.remote) { resizeLocal(vd, w, h, dpi); return }
+        viaServer(vd, Unit) { it.resize(vd.id, w, h, dpi); vd.w = w; vd.h = h; vd.dpi = dpi }
+    }
+
+    fun setSurface(vd: VDisplay, surface: Surface?) {
+        if (!vd.remote) { setSurfaceLocal(vd, surface); return }
+        viaServer(vd, Unit) { it.setSurface(vd.id, surface) }
+    }
+
+    fun release(vd: VDisplay) {
+        if (!vd.remote) { releaseLocal(vd); return }
+        viaServer(vd, Unit) { it.release(vd.id) }
+        com.floatspace.app.server.ServerLink.pullLog()
+    }
+
+    fun injectTouch(vd: VDisplay, ev: MotionEvent) {
+        if (!vd.remote) { injectTouchLocal(vd, ev); return }
+        inputHandler.post {
+            try {
+                com.floatspace.app.server.ServerLink.srv?.touch(vd.id, ev)
+            } catch (t: Throwable) {
+                if (inputErrors++ < 3) FloatLog.add("Sentuhan ke server gagal: " + describe(t))
             } finally {
                 ev.recycle()
             }

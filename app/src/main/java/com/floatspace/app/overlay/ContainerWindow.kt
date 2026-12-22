@@ -79,6 +79,10 @@ class ContainerWindow(
     val pkg: String,
     private val component: String,
     private val listener: Listener,
+    private val adoptId: Int = -1,
+    private val adoptW: Int = 0,
+    private val adoptH: Int = 0,
+    private val adoptDpi: Int = 0,
 ) {
     interface Listener {
         fun onMinimize(w: ContainerWindow)
@@ -309,6 +313,19 @@ class ContainerWindow(
     private fun startDisplay(sf: Surface, w: Int, h: Int) {
         if (creating || vd != null) return
         creating = true
+        if (adoptId >= 0) {
+            // Layar virtual sudah ada di server (aplikasi sempat mati): sambungkan lagi gambarnya, tanpa meluncurkan ulang.
+            io.execute {
+                val d = VDisplay(adoptId, Unit, Unit, adoptW, adoptH, adoptDpi, true)
+                creating = false
+                if (closed) return@execute
+                vd = d
+                ContainerEngine.setSurface(d, sf)
+                FloatLog.add("Kontainer $pkg: tersambung lagi ke layar $adoptId")
+                main.post { watchRotation(adoptId); applyResize() }
+            }
+            return
+        }
         val imeInside = Prefs(ctx).keyboardInside
         val dpi = ctx.resources.displayMetrics.densityDpi
         io.execute {
@@ -442,6 +459,24 @@ class ContainerWindow(
         val l = dispListener ?: return
         dispListener = null
         runCatching { (ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(l) }
+    }
+
+    /** Lepas jendela tanpa melepas layar virtual yang ada di server, supaya aplikasi tetap jalan dan bisa disambung lagi. */
+    fun detach() {
+        val d = vd
+        if (d == null || !d.remote) { release(); return }
+        if (closed) return
+        closed = true
+        unwatchRotation()
+        main.removeCallbacks(resizeRunnable)
+        root?.let { v -> runCatching { wm.removeView(v) } }
+        root = null
+        val sf = surface
+        io.execute {
+            runCatching { ContainerEngine.setSurface(d, null) }
+            runCatching { sf?.release() }
+        }
+        vd = null
     }
 
     fun release(before: (() -> Unit)? = null, after: (() -> Unit)? = null) {

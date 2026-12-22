@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.8.0-beta.1"
+const val VERSION_LABEL = "0.9.0-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -69,22 +69,22 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
     ) {
         ScreenTitle("Setelan")
         GlassCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
-            SettingRow(Color(0xFF2A74D8), Icons.Rounded.Image, "Wallpaper", wallpaperName(prefs.wallpaper)) { onNav(Screen.WALLPAPER) }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
                 Color(0xFFD98A1E), Icons.Rounded.Build, "Setup",
                 if (pending == 0) "Semua langkah selesai" else "$pending langkah belum selesai",
                 badge = if (pending == 0) null else "Atur",
             ) { onNav(Screen.SETUP) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(Color(0xFF3F7DD8), Icons.Rounded.Menu, "Sidebar", if (prefs.sidebarOn) "Aktif, " + prefs.sidebarApps.size + " aplikasi" else "Mati") { onNav(Screen.SIDEBAR) }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
                 Color(0xFF8A4FD1), Icons.Rounded.RadioButtonUnchecked, "Bubble",
                 (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(Color(0xFF3F7DD8), Icons.Rounded.Menu, "Sidebar", if (prefs.sidebarOn) "Aktif, " + prefs.sidebarApps.size + " aplikasi" else "Mati") { onNav(Screen.SIDEBAR) }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Keyboard", if (prefs.keyboardInside) "Di dalam jendela" else "Di luar jendela") { kbDialog = true }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(Color(0xFF2A74D8), Icons.Rounded.Image, "Wallpaper", wallpaperName(prefs.wallpaper)) { onNav(Screen.WALLPAPER) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF5B6270), Icons.Rounded.Info, "Tentang FloatSpace", "Versi $VERSION_LABEL") { about = true }
         }
