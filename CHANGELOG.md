@@ -1,5 +1,8 @@
 # Catatan perubahan
 
+## 0.7.6-beta.1
+- Penarikan aplikasi ke jendela tidak lagi menekan tombol kembali di layar utama.
+
 ## 0.7.5-beta.1
 - Garis bubble dibuat lebih pudar dan tipis.
 - Aplikasi yang dibuka dari dalam jendela (misalnya pemilih file dari WhatsApp) ditarik masuk ke jendela yang sama.

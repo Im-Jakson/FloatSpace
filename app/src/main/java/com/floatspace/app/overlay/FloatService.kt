@@ -637,8 +637,6 @@ class FloatService : Service() {
         val r = Shizu.exec("am display move-stack $task $id", log = false)
         if (r.out.contains("Error", true) || r.out.contains("Exception", true) || r.code != 0) {
             Shizu.exec("am start --display $id -n '$pkg/$cls'", log = false)
-            Thread.sleep(500)
-            Shizu.exec("input -d 0 keyevent 4", log = false)
         }
     }
 
