@@ -71,6 +71,6 @@ object Watchdog {
     fun readLog() {
         if (!Shizu.granted()) return
         val out = Shizu.exec("tail -n 4 $LOG 2>/dev/null", log = false).out.trim()
-        if (out.isNotEmpty()) FloatLog.add("Penjaga: " + out.replace('\n', ' | '))
+        if (out.isNotEmpty()) FloatLog.add("Penjaga: " + out.replace("\n", " | "))
     }
 }
