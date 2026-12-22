@@ -38,6 +38,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.floatspace.app.MainActivity
 import com.floatspace.app.data.A11yAuto
+import com.floatspace.app.data.Watchdog
 import com.floatspace.app.data.FloatLog
 import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.Shizu
@@ -67,10 +68,20 @@ class FloatService : Service() {
         1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
         java.util.concurrent.LinkedBlockingQueue(), java.util.concurrent.ThreadPoolExecutor.DiscardPolicy(),
     )
+    private var ticks = 0
     private val a11yCheck = object : Runnable {
         override fun run() {
             if (stopping) return
-            if (Prefs(this@FloatService).sidebarOn) io.execute { runCatching { A11yAuto.ensure(this@FloatService) } }
+            if (Prefs(this@FloatService).sidebarOn) {
+                val first = ticks == 0
+                val watch = ticks % 4 == 0
+                ticks++
+                io.execute {
+                    runCatching { A11yAuto.ensure(this@FloatService) }
+                    if (watch) runCatching { Watchdog.ensure() }
+                    if (first) runCatching { Watchdog.readLog() }
+                }
+            }
             main.postDelayed(this, 15_000)
         }
     }
@@ -84,6 +95,7 @@ class FloatService : Service() {
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         main.post {
+            if (key == "sidebar_on" && !Prefs(this@FloatService).sidebarOn) io.execute { runCatching { Watchdog.stop() } }
             if (key == null || !key.startsWith("window")) renderSidebar()
             if (key != null && key.startsWith("bubble")) rebuildBubbles()
             maybeStop()
@@ -122,6 +134,7 @@ class FloatService : Service() {
             ACTION_STOP -> {
                 stopping = true
                 Prefs(this).updateSidebarOn(false)
+                io.execute { runCatching { Watchdog.stop() } }
                 teardown()
                 stopSelf()
                 return START_NOT_STICKY
@@ -474,7 +487,7 @@ class FloatService : Service() {
             val s = find(w) ?: return
             removeBubble(s)
             sessions.remove(s)
-            w.close { Shizu.exec("am start -n ${s.component}") }
+            w.close(after = { Shizu.exec("am start -n '${s.component}'") })
             maybeStop()
         }
         override fun onFailed(w: ContainerWindow, reason: String) {
@@ -566,7 +579,7 @@ class FloatService : Service() {
         val pkg = s.pkg
         val cw = s.cw
         // aplikasi dimatikan setelah jendela selesai menghilang dan layar virtual dilepas (tanpa kedipan hitam)
-        if (cw != null) cw.close { Shizu.exec("am force-stop $pkg") }
+        if (cw != null) cw.close(before = { Shizu.exec("am force-stop $pkg") })
         else io.execute { Shizu.exec("am force-stop $pkg") }
         maybeStop()
     }

@@ -272,15 +272,15 @@ class ContainerWindow(
      * Tutup dengan animasi singkat. Isi jendela dibekukan dulu (layar virtual dilepas dari jendela) supaya
      * tidak ada kedipan hitam; [onDone] dipanggil setelah layar virtual dilepas.
      */
-    fun close(onDone: (() -> Unit)? = null) {
+    fun close(before: (() -> Unit)? = null, after: (() -> Unit)? = null) {
         val r = root
-        if (closed || r == null) { release(onDone); return }
+        if (closed || r == null) { release(before, after); return }
         // hentikan penerusan sentuhan dan bekukan gambar terakhir
         frozen = true
         r.animate().cancel()
         r.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).setDuration(170)
             .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
-            .withEndAction { release(onDone) }.start()
+            .withEndAction { release(before, after) }.start()
     }
 
     private fun startDisplay(sf: Surface, w: Int, h: Int) {
@@ -302,10 +302,10 @@ class ContainerWindow(
             fun bad(r: com.floatspace.app.data.ShellResult) =
                 r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)
             // NEW_TASK | MULTIPLE_TASK supaya aplikasi yang sudah jalan tidak ketarik ke layar utama
-            var r = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n $component")
+            var r = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n '$component'")
             if (bad(r)) {
                 FloatLog.add("Peluncuran dengan flag gagal, coba polos")
-                r = Shizu.exec("am start --display ${d.id} -n $component")
+                r = Shizu.exec("am start --display ${d.id} -n '$component'")
             }
             if (bad(r)) FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
             // Beberapa aplikasi (mis. YouTube) menolak pindah dari layar utama kalau sudah berjalan: mulai ulang dari nol.
@@ -316,8 +316,8 @@ class ContainerWindow(
                     Shizu.exec("am force-stop $pkg")
                     Thread.sleep(500)
                     if (closed) return@runCatching
-                    var r2 = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n $component")
-                    if (bad(r2)) r2 = Shizu.exec("am start --display ${d.id} -n $component")
+                    var r2 = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n '$component'")
+                    if (bad(r2)) r2 = Shizu.exec("am start --display ${d.id} -n '$component'")
                     Thread.sleep(2200)
                     FloatLog.add("Setelah mulai ulang: " + if (onDisplay(d.id)) "tampil" else "tetap tidak tampil")
                 }
@@ -393,8 +393,12 @@ class ContainerWindow(
         popIn(r)
     }
 
-    fun release(onDone: (() -> Unit)? = null) {
-        if (closed) { onDone?.let { cb -> io.execute { cb() } }; return }
+    /**
+     * [before] jalan sebelum layar virtual dilepas (mis. mematikan aplikasi supaya tidak lompat ke layar utama),
+     * [after] jalan sesudahnya.
+     */
+    fun release(before: (() -> Unit)? = null, after: (() -> Unit)? = null) {
+        if (closed) { io.execute { before?.invoke(); after?.invoke() }; return }
         closed = true
         main.removeCallbacks(resizeRunnable)
         root?.let { v -> runCatching { wm.removeView(v) } }
@@ -402,9 +406,10 @@ class ContainerWindow(
         val d = vd
         val sf = surface
         io.execute {
+            runCatching { before?.invoke() }
             if (d != null) ContainerEngine.release(d)
             runCatching { sf?.release() }
-            onDone?.invoke()
+            runCatching { after?.invoke() }
         }
         vd = null
     }

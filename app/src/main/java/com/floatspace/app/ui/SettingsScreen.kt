@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.7.2-beta.1"
+const val VERSION_LABEL = "0.7.3-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -97,35 +98,26 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
         }
     }
     if (kbDialog) {
-        AlertDialog(
-            onDismissRequest = { kbDialog = false },
-            title = { Text("Keyboard") },
-            text = {
-                Column {
-                    Text("Pilih tempat keyboard muncul saat mengetik di jendela mengambang.")
-                    TextButton(onClick = { prefs.updateKeyboardInside(true); kbDialog = false }) {
-                        Text((if (prefs.keyboardInside) "● " else "○ ") + "Di dalam jendela")
-                    }
-                    TextButton(onClick = { prefs.updateKeyboardInside(false); kbDialog = false }) {
-                        Text((if (!prefs.keyboardInside) "● " else "○ ") + "Di luar jendela (di bawah layar)")
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { kbDialog = false }) { Text("Tutup") } },
-        )
+        FsDialog("Keyboard", onDismiss = { kbDialog = false }) {
+            Text("Tempat keyboard muncul saat mengetik di jendela mengambang.", fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(14.dp))
+            ChoiceCard("Di dalam jendela", "Keyboard tampil di dalam jendela.", prefs.keyboardInside) {
+                prefs.updateKeyboardInside(true); kbDialog = false
+            }
+            Spacer(Modifier.height(10.dp))
+            ChoiceCard("Di luar jendela", "Keyboard tampil di bawah layar, seperti biasa.", !prefs.keyboardInside) {
+                prefs.updateKeyboardInside(false); kbDialog = false
+            }
+        }
     }
     if (about) {
-        AlertDialog(
-            onDismissRequest = { about = false },
-            title = { Text("FloatSpace $VERSION_LABEL") },
-            text = {
-                Column {
-                    Text("Versi beta untuk menguji jendela mengambang. Hasil bisa beda di tiap HP.")
-                    TextButton(onClick = { openLink(context, SAWERIA_URL) }) { Text("Traktir aku (Saweria)") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { about = false }) { Text("Tutup") } },
-        )
+        FsDialog("FloatSpace", onDismiss = { about = false }) {
+            Text("Versi $VERSION_LABEL", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Accent)
+            Spacer(Modifier.height(8.dp))
+            Text("Versi uji untuk jendela mengambang. Hasil bisa beda di tiap HP.", fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(14.dp))
+            ChoiceCard("Traktir aku", "Dukung lewat Saweria.", false) { openLink(context, SAWERIA_URL) }
+        }
     }
 }
 

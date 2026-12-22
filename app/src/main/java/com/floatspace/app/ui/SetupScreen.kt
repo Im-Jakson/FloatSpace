@@ -110,7 +110,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Buka Shizuku, pilih **Mulai lewat debugging nirkabel**, ikuti petunjuknya. Ulangi tiap HP restart.",
                 "Kembali ke sini dan ketuk **Beri izin Shizuku**.",
             ),
-            note = "Membuat jendela mengambang sungguhan. WiFi hanya perlu sekali tiap HP restart. Status: " +
+            note = "Membuat jendela mengambang sungguhan dan menjaga FloatSpace tetap hidup walau digeser dari recents. WiFi hanya perlu sekali tiap HP restart. Status: " +
                 (if (!diag.shizukuInstalled) "belum terpasang" else if (!diag.shizukuRunning) "terpasang, belum dijalankan" else if (!diag.shizukuGranted) "jalan, belum diberi izin" else "siap"),
             button = if (!diag.shizukuInstalled) "Buka halaman Shizuku" else if (!diag.shizukuRunning) "Buka Shizuku" else "Beri izin Shizuku",
         ) {

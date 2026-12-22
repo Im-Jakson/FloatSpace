@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.7.3-beta.1
+- YouTube dan aplikasi dengan tanda $ pada nama aktivitasnya kini bisa dibuka (nama aktivitas sebelumnya terpotong oleh shell).
+- Penjaga lewat Shizuku: kalau FloatSpace digeser dari recents dan dimatikan paksa, sidebar dan Aksesibilitas dihidupkan lagi dalam beberapa detik. Berhenti sendiri saat sidebar dimatikan.
+- Menutup jendela: aplikasi dimatikan lebih dulu, baru layar virtual dilepas, jadi aplikasi (misalnya pemutar musik) tidak lompat terbuka di layar utama.
+- Tampilan pilihan Keyboard dan Tentang dibuat seragam dengan kartu pilihan.
+
 ## 0.7.2-beta.1
 - Aksesibilitas menyala lagi otomatis (lewat Shizuku) kalau sistem mematikannya, dicek tiap 15 detik selama sidebar aktif. Layanan juga tidak lagi bisa crash saat dihentikan, dan crash dicatat ke Setup > Log.
 - YouTube dan aplikasi lain yang tidak mau pindah ke jendela: dicek 2 detik setelah dibuka, kalau belum tampil di layar virtual dimulai ulang dari nol.
