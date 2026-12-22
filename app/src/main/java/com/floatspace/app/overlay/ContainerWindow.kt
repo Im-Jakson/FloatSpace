@@ -100,6 +100,9 @@ class ContainerWindow(
     private var toolbar: View? = null
     private var pill: View? = null
     private var vd: VDisplay? = null
+    @Volatile var lastTouch = 0L
+    fun displayId(): Int? = vd?.id
+    fun componentText(): String = component
     private var closed = false
     private var offscreen = false
     private var savedX = 0
@@ -161,6 +164,7 @@ class ContainerWindow(
         }
         tv.setOnTouchListener { v, e ->
             val d = vd
+            lastTouch = System.currentTimeMillis()
             if (!frozen && d != null && v.width > 0 && v.height > 0) {
                 val c = MotionEvent.obtain(e)
                 c.transform(Matrix().apply { setScale(d.w.toFloat() / v.width, d.h.toFloat() / v.height) })

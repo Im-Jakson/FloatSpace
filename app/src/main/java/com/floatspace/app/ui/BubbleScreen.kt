@@ -70,7 +70,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         Spacer(Modifier.height(14.dp))
         GlassCard {
             val names = listOf("Putih", "Hitam", "Biru", "Merah", "Hijau")
-            val dots = listOf(Color.White, Color.Black, Color(0xFF2F80ED), Color(0xFFE53935), Color(0xFF2EAD5B))
+            val dots = listOf(Color.White.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.4f), Color(0xFF2F80ED).copy(alpha = 0.5f), Color(0xFFE53935).copy(alpha = 0.5f), Color(0xFF2EAD5B).copy(alpha = 0.5f))
             Row(Modifier.fillMaxWidth()) {
                 Text("Warna garis bubble", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
                 Text(names[prefs.bubbleOutline.coerceIn(0, 4)], color = Muted, fontSize = 14.sp)

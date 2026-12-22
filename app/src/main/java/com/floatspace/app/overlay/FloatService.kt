@@ -79,7 +79,7 @@ class FloatService : Service() {
                 io.execute {
                     runCatching { A11yAuto.ensure(this@FloatService) }
                     if (watch) runCatching { Watchdog.ensure() }
-                    if (first) runCatching { Watchdog.readLog() }
+                    if (first) runCatching { Watchdog.readLog(); keepAlive() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -127,6 +127,7 @@ class FloatService : Service() {
         }
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefListener)
         main.postDelayed(a11yCheck, 1500)
+        main.postDelayed(jumpCheck, 2000)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -149,15 +150,12 @@ class FloatService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         FloatLog.add("Aplikasi dihapus dari recents, sidebar dijaga tetap hidup")
-        if (Prefs(this).sidebarOn) {
-            runCatching { startForegroundService(Intent(this, FloatService::class.java)) }
-            RestartReceiver.schedule(this, 1500)
-        }
+        // Tidak memulai ulang apa pun di sini: kalau sistem mematikan proses, penjaga di luar aplikasi yang menghidupkan lagi.
     }
 
     override fun onDestroy() {
-        if (!stopping && Prefs(this).sidebarOn) RestartReceiver.schedule(this, 1500)
         main.removeCallbacks(a11yCheck)
+        main.removeCallbacks(jumpCheck)
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         runCatching { teardown() }
         io.shutdown()
@@ -594,10 +592,60 @@ class FloatService : Service() {
         }
     }
 
+
+    // ---------------------------------------------------------------- jaga hidup, tarik aplikasi yang melompat
+
+    private fun keepAlive() {
+        val p = packageName
+        Shizu.exec("cmd deviceidle whitelist +$p; cmd appops set $p RUN_IN_BACKGROUND allow; cmd appops set $p RUN_ANY_IN_BACKGROUND allow; am set-standby-bucket $p active", log = false)
+    }
+
+    private var lastTop0 = ""
+    private var jumpBusy = false
+    private val jumpCheck = object : Runnable {
+        override fun run() {
+            if (stopping) return
+            val live = sessions.filter { it.cw?.displayId() != null }
+            val recent = live.any { System.currentTimeMillis() - (it.cw?.lastTouch ?: 0L) < 5000 }
+            if (recent && !jumpBusy) {
+                jumpBusy = true
+                io.execute { try { pullJumped(live) } catch (_: Throwable) {} finally { jumpBusy = false } }
+            }
+            main.postDelayed(this, 1200)
+        }
+    }
+
+    /** Aplikasi yang dibuka dari dalam jendela (pemilih file dll) kadang muncul di layar utama; tarik ke layar jendela yang sama. */
+    private fun pullJumped(live: List<Session>) {
+        val out = Shizu.exec("dumpsys activity activities", timeoutMs = 9000, log = false).out
+        val marks = Regex("Display #(\\d+)").findAll(out).toList()
+        val m0 = marks.firstOrNull { it.groupValues[1] == "0" } ?: return
+        val end = marks.firstOrNull { it.range.first > m0.range.first }?.range?.first ?: out.length
+        val sec = out.substring(m0.range.first, end)
+        val rec = Regex("ResumedActivity: ActivityRecord\\{\\S+ u\\d+ ([\\w.]+)/(\\S+) t(\\d+)").find(sec) ?: return
+        val pkg = rec.groupValues[1]
+        val cls = rec.groupValues[2]
+        val task = rec.groupValues[3]
+        val key = "$pkg/$cls"
+        if (key == lastTop0) return
+        lastTop0 = key
+        if (pkg == packageName || pkg.contains("launcher") || pkg == "com.android.systemui" || pkg.contains("home")) return
+        val s = live.maxByOrNull { it.cw?.lastTouch ?: 0L } ?: return
+        if (pkg == s.pkg) return
+        val id = s.cw?.displayId() ?: return
+        FloatLog.add("$pkg muncul di layar utama, dipindah ke jendela ${s.pkg}")
+        val r = Shizu.exec("am display move-stack $task $id", log = false)
+        if (r.out.contains("Error", true) || r.out.contains("Exception", true) || r.code != 0) {
+            Shizu.exec("am start --display $id -n '$pkg/$cls'", log = false)
+            Thread.sleep(500)
+            Shizu.exec("input -d 0 keyevent 4", log = false)
+        }
+    }
+
     // ---------------------------------------------------------------- bubble untuk jendela yang diminimalkan
 
     private val outlineColors = intArrayOf(
-        0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF1E6BFF.toInt(), 0xFFFF1F1F.toInt(), 0xFF00C853.toInt(),
+        0x80FFFFFF.toInt(), 0x66000000.toInt(), 0x801E6BFF.toInt(), 0x80FF1F1F.toInt(), 0x8000C853.toInt(),
     )
     private var bubbleOnRight = true
 
@@ -641,7 +689,7 @@ class FloatService : Service() {
     }
 
     private fun bubbleBackground(p: Prefs, circle: Boolean, radius: Float) =
-        shape(Color.parseColor("#1C2430"), radius, dp(4), outlineColors[p.bubbleOutline.coerceIn(0, 4)], oval = circle)
+        shape(Color.parseColor("#1C2430"), radius, dp(3), outlineColors[p.bubbleOutline.coerceIn(0, 4)], oval = circle)
 
     private fun addBubble(s: Session) {
         if (!Settings.canDrawOverlays(this)) return

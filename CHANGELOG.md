@@ -1,5 +1,10 @@
 # Catatan perubahan
 
+## 0.7.5-beta.1
+- Garis bubble dibuat lebih pudar dan tipis.
+- Aplikasi yang dibuka dari dalam jendela (misalnya pemilih file dari WhatsApp) ditarik masuk ke jendela yang sama.
+- Pemulihan setelah dihapus dari recents dirampingkan agar tidak restart berulang; aplikasi diminta tetap boleh jalan di latar.
+
 ## 0.7.4-beta.1
 - Menutup jendela tidak lagi mematikan aplikasi: musik, siaran, dan layanan latar belakang tetap berjalan, seperti Mi-Freeform. Kalau aplikasi sempat muncul penuh di layar utama setelah ditutup, otomatis kembali ke layar awal.
 - Aplikasi sekarang melihat layar seukuran layar HP (kerapatan sama), jendela hanya menampilkannya lebih kecil. Tata letak, resolusi siaran atau rekam layar, dan cara kerja aplikasi tidak ikut mengecil.
