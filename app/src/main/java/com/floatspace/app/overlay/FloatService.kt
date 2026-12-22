@@ -577,11 +577,21 @@ class FloatService : Service() {
         removeBubble(s)
         sessions.remove(s)
         val pkg = s.pkg
-        val cw = s.cw
-        // aplikasi dimatikan setelah jendela selesai menghilang dan layar virtual dilepas (tanpa kedipan hitam)
-        if (cw != null) cw.close(before = { Shizu.exec("am force-stop $pkg") })
-        else io.execute { Shizu.exec("am force-stop $pkg") }
+        // Aplikasi tidak dimatikan (musik, siaran, dll tetap jalan); hanya jendelanya yang ditutup.
+        s.cw?.close(after = { checkJump(pkg) })
         maybeStop()
+    }
+
+    /** Kalau aplikasi malah muncul penuh di layar utama setelah jendelanya ditutup, kembali ke layar awal. */
+    private fun checkJump(pkg: String) {
+        runCatching {
+            Thread.sleep(700)
+            val out = Shizu.exec("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity'", log = false).out
+            if (out.contains("$pkg/")) {
+                FloatLog.add("$pkg muncul di layar utama setelah ditutup, kembali ke layar awal")
+                Shizu.exec("input keyevent 3", log = false)
+            }
+        }
     }
 
     // ---------------------------------------------------------------- bubble untuk jendela yang diminimalkan

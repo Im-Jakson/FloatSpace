@@ -138,14 +138,16 @@ class ContainerWindow(
         card.addView(tv, FrameLayout.LayoutParams(-1, -1))
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                st.setDefaultBufferSize(w, h)
+                val (vw, vh) = vdSize(w, h)
+                st.setDefaultBufferSize(vw, vh)
                 val sf = Surface(st)
                 surface = sf
-                startDisplay(sf, w, h)
+                startDisplay(sf, vw, vh)
             }
 
             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                st.setDefaultBufferSize(w, h)
+                val (vw, vh) = vdSize(w, h)
+                st.setDefaultBufferSize(vw, vh)
                 main.removeCallbacks(resizeRunnable)
                 main.postDelayed(resizeRunnable, 180)
             }
@@ -283,6 +285,21 @@ class ContainerWindow(
             .withEndAction { release(before, after) }.start()
     }
 
+    /**
+     * Ukuran layar virtual: aplikasi melihat layar sebesar layar HP (kerapatan sama), dengan bentuk jendela.
+     * Jendela hanya menampilkannya lebih kecil, jadi aplikasi bekerja seperti di layar penuh (tata letak,
+     * resolusi siaran/rekam layar, dll tidak ikut mengecil).
+     */
+    private fun vdSize(w: Int, h: Int): Pair<Int, Int> {
+        val dm = ctx.resources.displayMetrics
+        val short = min(dm.widthPixels, dm.heightPixels).toFloat()
+        var k = (short / max(1, min(w, h))).coerceIn(1f, 2.6f)
+        val maxSide = 2560f
+        if (max(w, h) * k > maxSide) k = maxSide / max(w, h)
+        k = max(1f, k)
+        return Pair((w * k).toInt() and 1.inv(), (h * k).toInt() and 1.inv())
+    }
+
     private fun startDisplay(sf: Surface, w: Int, h: Int) {
         if (creating || vd != null) return
         creating = true
@@ -301,25 +318,16 @@ class ContainerWindow(
             if (imeInside) ContainerEngine.setImeLocal(d)
             fun bad(r: com.floatspace.app.data.ShellResult) =
                 r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)
-            // NEW_TASK | MULTIPLE_TASK supaya aplikasi yang sudah jalan tidak ketarik ke layar utama
-            var r = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n '$component'")
-            if (bad(r)) {
-                FloatLog.add("Peluncuran dengan flag gagal, coba polos")
-                r = Shizu.exec("am start --display ${d.id} -n '$component'")
-            }
+            var r = Shizu.exec("am start --display ${d.id} -n '$component'")
             if (bad(r)) FloatLog.add("Peluncuran di layar ${d.id} bermasalah")
-            // Beberapa aplikasi (mis. YouTube) menolak pindah dari layar utama kalau sudah berjalan: mulai ulang dari nol.
+            // Kalau belum tampil di layar virtual (aplikasi sudah jalan di layar utama), coba sebagai tugas baru.
             Thread { runCatching {
                 Thread.sleep(2200)
                 if (!closed && !onDisplay(d.id)) {
-                    FloatLog.add("$pkg belum tampil di layar ${d.id}, dimulai ulang dari nol")
-                    Shizu.exec("am force-stop $pkg")
-                    Thread.sleep(500)
-                    if (closed) return@runCatching
-                    var r2 = Shizu.exec("am start --display ${d.id} -f 0x18000000 -n '$component'")
-                    if (bad(r2)) r2 = Shizu.exec("am start --display ${d.id} -n '$component'")
+                    FloatLog.add("$pkg belum tampil di layar ${d.id}, coba sebagai tugas baru")
+                    Shizu.exec("am start --display ${d.id} -f 0x18000000 -n '$component'")
                     Thread.sleep(2200)
-                    FloatLog.add("Setelah mulai ulang: " + if (onDisplay(d.id)) "tampil" else "tetap tidak tampil")
+                    FloatLog.add("Hasil: " + if (onDisplay(d.id)) "tampil" else "tetap tidak tampil")
                 }
             } }.start()
         }
@@ -342,8 +350,7 @@ class ContainerWindow(
         val tv = texture ?: return
         val d = vd ?: return
         if (tv.width <= 0 || tv.height <= 0 || closed) return
-        val w = tv.width
-        val h = tv.height
+        val (w, h) = vdSize(tv.width, tv.height)
         if (w == d.w && h == d.h) return
         val dpi = d.dpi
         io.execute { ContainerEngine.resize(d, w, h, dpi) }

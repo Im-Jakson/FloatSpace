@@ -23,6 +23,8 @@ object Watchdog {
         if [ -f ${'$'}LOCK ] && kill -0 ${'$'}(cat ${'$'}LOCK) 2>/dev/null; then exit 0; fi
         echo ${'$'}${'$'} > ${'$'}LOCK
         fails=0
+        burst=0
+        calm=0
         while true; do
           if [ ! -f ${'$'}FLAG ]; then rm -f ${'$'}LOCK; exit 0; fi
           if [ -z "${'$'}(pidof ${'$'}PKG)" ]; then
@@ -34,13 +36,17 @@ object Watchdog {
                  settings put secure accessibility_enabled 1 ;;
             esac
             out=${'$'}(am start-foreground-service -n ${'$'}PKG/.overlay.FloatService 2>&1)
-            echo "${'$'}(date +%H:%M:%S) hidupkan lagi: ${'$'}out" >> ${'$'}LOG
+            burst=${'$'}((burst+1)); calm=0
+            echo "${'$'}(date +%H:%M:%S) hidupkan lagi (${'$'}burst): ${'$'}out" >> ${'$'}LOG
             case "${'$'}out" in
               *"not found"*|*Error*) fails=${'$'}((fails+1)) ;;
               *) fails=0 ;;
             esac
             if [ ${'$'}fails -ge 5 ]; then rm -f ${'$'}LOCK; exit 0; fi
-            sleep 4
+            if [ ${'$'}burst -ge 3 ]; then sleep 40; else sleep 4; fi
+          else
+            calm=${'$'}((calm+1))
+            if [ ${'$'}calm -ge 12 ]; then burst=0; fi
           fi
           sleep 5
         done

@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.7.4-beta.1
+- Menutup jendela tidak lagi mematikan aplikasi: musik, siaran, dan layanan latar belakang tetap berjalan, seperti Mi-Freeform. Kalau aplikasi sempat muncul penuh di layar utama setelah ditutup, otomatis kembali ke layar awal.
+- Aplikasi sekarang melihat layar seukuran layar HP (kerapatan sama), jendela hanya menampilkannya lebih kecil. Tata letak, resolusi siaran atau rekam layar, dan cara kerja aplikasi tidak ikut mengecil.
+- Aplikasi dibuka seperti 0.6.0 (tanpa tugas baru), jadi tidak ada lagi dua WhatsApp di recents. Hanya kalau gagal tampil, dicoba sebagai tugas baru.
+- Penjaga tidak lagi menghidupkan ulang tanpa henti kalau sistem terus mematikan FloatSpace (jeda panjang setelah 3 kali berturut-turut).
+
 ## 0.7.3-beta.1
 - YouTube dan aplikasi dengan tanda $ pada nama aktivitasnya kini bisa dibuka (nama aktivitas sebelumnya terpotong oleh shell).
 - Penjaga lewat Shizuku: kalau FloatSpace digeser dari recents dan dimatikan paksa, sidebar dan Aksesibilitas dihidupkan lagi dalam beberapa detik. Berhenti sendiri saat sidebar dimatikan.
