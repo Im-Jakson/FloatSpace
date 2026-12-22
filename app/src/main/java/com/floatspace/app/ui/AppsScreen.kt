@@ -57,7 +57,7 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
         item { ScreenTitle("Aplikasi") }
         item {
             Text(
-                "Ketuk aplikasi untuk membuka. Ketuk bintang untuk taruh di sidebar.",
+                "Ketuk untuk membuka. Bintang untuk sidebar.",
                 fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -94,8 +94,8 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
                 GlassCard {
                     Text(
                         when (filter) {
-                            1 -> "Sidebar kosong. Ketuk bintang pada aplikasi untuk menambah."
-                            2 -> "Belum ada aplikasi yang dibuka."
+                            1 -> "Sidebar kosong."
+                            2 -> "Belum ada."
                             else -> "Tidak ditemukan."
                         },
                         color = Muted, fontSize = 14.sp,

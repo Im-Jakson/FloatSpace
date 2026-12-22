@@ -168,8 +168,7 @@ class FloatService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, FloatService::class.java).setAction(ACTION_STOP), flags)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_more)
-            .setContentTitle("FloatSpace aktif")
-            .setContentText("Sidebar dan jendela mengambang berjalan.")
+            .setContentTitle("FloatSpace Aktif")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(
@@ -479,6 +478,13 @@ class FloatService : Service() {
             val s = find(w) ?: return
             s.landscape = !s.landscape
             val r = fit(screen(), sessions.indexOf(s), s.landscape)
+            w.refit(r.left, r.top, r.width(), r.height())
+        }
+        override fun onOrientation(w: ContainerWindow, landscape: Boolean) {
+            val s = find(w) ?: return
+            if (s.landscape == landscape) return
+            s.landscape = landscape
+            val r = fit(screen(), sessions.indexOf(s), landscape)
             w.refit(r.left, r.top, r.width(), r.height())
         }
         override fun onFullscreen(w: ContainerWindow) {

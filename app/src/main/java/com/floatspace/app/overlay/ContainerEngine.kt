@@ -166,6 +166,23 @@ object ContainerEngine {
         false
     }
 
+    /** Kunci rotasi layar virtual di [rotation] (0 = tegak) supaya isinya tidak diputar miring. */
+    fun freezeRotation(vd: VDisplay, rotation: Int): Boolean = try {
+        bypass()
+        val wmSvc = stubOf("window", "android.view.IWindowManager")
+        val m = wmSvc.javaClass.methods.firstOrNull { it.name == "freezeDisplayRotation" }
+            ?: throw NoSuchMethodException("freezeDisplayRotation")
+        when (m.parameterTypes.size) {
+            3 -> m.invoke(wmSvc, vd.id, rotation, "FloatSpace")
+            2 -> m.invoke(wmSvc, vd.id, rotation)
+            else -> m.invoke(wmSvc, rotation)
+        }
+        true
+    } catch (t: Throwable) {
+        FloatLog.add("Kunci rotasi gagal: " + describe(t))
+        false
+    }
+
     private fun call(vd: VDisplay, name: String, vararg extra: Any?): Boolean = try {
         val m = vd.dm.javaClass.methods.firstOrNull { it.name == name && it.parameterTypes.size == extra.size + 1 }
             ?: throw NoSuchMethodException(name)

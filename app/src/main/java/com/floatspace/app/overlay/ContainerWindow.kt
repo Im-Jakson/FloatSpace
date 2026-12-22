@@ -12,6 +12,7 @@ import android.graphics.Point
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.view.Gravity
 import android.view.MotionEvent
@@ -82,6 +83,7 @@ class ContainerWindow(
     interface Listener {
         fun onMinimize(w: ContainerWindow)
         fun onRotate(w: ContainerWindow)
+        fun onOrientation(w: ContainerWindow, landscape: Boolean)
         fun onFullscreen(w: ContainerWindow)
         fun onClose(w: ContainerWindow)
         fun onFailed(w: ContainerWindow, reason: String)
@@ -320,6 +322,7 @@ class ContainerWindow(
             if (closed) { ContainerEngine.release(d); return@execute }
             vd = d
             if (imeInside) ContainerEngine.setImeLocal(d)
+            main.post { watchRotation(d.id) }
             fun bad(r: com.floatspace.app.data.ShellResult) =
                 r.code != 0 || r.out.contains("Error", true) || r.out.contains("Exception", true)
             var r = Shizu.exec("am start --display ${d.id} -n '$component'")
@@ -408,9 +411,43 @@ class ContainerWindow(
      * [before] jalan sebelum layar virtual dilepas (mis. mematikan aplikasi supaya tidak lompat ke layar utama),
      * [after] jalan sesudahnya.
      */
+    private var dispListener: DisplayManager.DisplayListener? = null
+    private var lastRot = 0
+
+    /** Kalau aplikasi di dalam jendela minta landscape (atau kembali potret), jendela ikut berubah tanpa hilang. */
+    private fun watchRotation(id: Int) {
+        if (closed) return
+        val dmgr = ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val l = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId != id || closed) return
+                val rot = dmgr.getDisplay(id)?.rotation ?: return
+                if (rot == lastRot) return
+                lastRot = rot
+                FloatLog.add("Layar $id berputar ke $rot")
+                val land = rot == 1 || rot == 3
+                val d = vd
+                if (d != null) io.execute { ContainerEngine.freezeRotation(d, 0) }
+                lastRot = 0
+                listener.onOrientation(this@ContainerWindow, land)
+            }
+        }
+        dispListener = l
+        dmgr.registerDisplayListener(l, main)
+    }
+
+    private fun unwatchRotation() {
+        val l = dispListener ?: return
+        dispListener = null
+        runCatching { (ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(l) }
+    }
+
     fun release(before: (() -> Unit)? = null, after: (() -> Unit)? = null) {
         if (closed) { io.execute { before?.invoke(); after?.invoke() }; return }
         closed = true
+        unwatchRotation()
         main.removeCallbacks(resizeRunnable)
         root?.let { v -> runCatching { wm.removeView(v) } }
         root = null

@@ -1,5 +1,10 @@
 # Catatan perubahan
 
+## 0.8.0-beta.1
+- Aplikasi yang berubah dari potret ke landscape di dalam jendela otomatis ikut, tanpa hilang.
+- Menu Transparansi dan Bahasa dihapus, tampilan garis sidebar disederhanakan, teks dipersingkat.
+- Notifikasi hanya 'FloatSpace Aktif'.
+
 ## 0.7.6-beta.1
 - Penarikan aplikasi ke jendela tidak lagi menekan tombol kembali di layar utama.
 

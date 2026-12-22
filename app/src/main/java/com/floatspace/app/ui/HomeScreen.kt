@@ -51,8 +51,8 @@ fun HomeScreen(
     val detail = when {
         !diag.overlay -> "Izin tampil di atas aplikasi belum aktif."
         !diag.shizukuGranted -> "Shizuku belum aktif atau belum diberi izin."
-        !diag.accessibility -> "Siap. Aktifkan Aksesibilitas agar sidebar tetap hidup."
-        else -> "Semua siap: izin, Shizuku, Aksesibilitas."
+        !diag.accessibility -> "Aktifkan Aksesibilitas."
+        else -> "Semua siap."
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
@@ -79,7 +79,7 @@ fun HomeScreen(
         GlassCard {
             Text("Aplikasi sidebar (" + prefs.sidebarApps.size + ")", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
-                if (prefs.sidebarOn) "Ketuk aplikasi untuk membukanya." else "Sidebar mati. Nyalakan di Setelan > Sidebar.",
+                if (prefs.sidebarOn) "Ketuk untuk membuka." else "Sidebar mati.",
                 fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
             )
             val cells: List<LaunchableApp?> = sideApps + listOf<LaunchableApp?>(null)

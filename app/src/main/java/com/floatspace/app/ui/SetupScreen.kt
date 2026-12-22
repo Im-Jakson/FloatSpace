@@ -66,7 +66,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
         ScreenTitle("Setup")
         GlassCard {
             Text(
-                "Cukup sekali. Nama menu bisa beda di tiap HP; kalau tidak ketemu, cari kata kuncinya di Pengaturan.",
+                "Cukup sekali. Nama menu bisa beda di tiap HP.",
                 color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
         }
@@ -78,7 +78,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
         StepCard(
             2, "Notifikasi", diag.notifications,
             listOf("Pengaturan, lalu Aplikasi, lalu **FloatSpace**.", "Ketuk **Notifikasi**.", "Nyalakan **Izinkan notifikasi**."),
-            note = "Untuk tombol matikan. Di Android 13 ke atas muncul popup izin.",
+            note = "Untuk tombol matikan.",
             button = "Izinkan notifikasi",
         ) {
             if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -91,7 +91,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Atau: **Pengaturan**, **Aplikasi**, **FloatSpace**, **Penggunaan baterai**, nyalakan **Izinkan aktivitas latar belakang**.",
                 "Kalau sudah diatur lewat menu HP, ketuk **Sudah kuatur manual**.",
             ),
-            note = "Supaya sidebar dan bubble tidak ditutup sistem. HP realme dan Oppo punya pengaturan baterai sendiri, jadi ada tombol manual.",
+            note = "Supaya sidebar tidak ditutup sistem.",
             button = "Izinkan lewat dialog sistem",
             secondButton = if (prefs.batteryManual) "Batalkan tanda manual" else "Sudah kuatur manual",
             onSecond = { prefs.updateBatteryManual(!prefs.batteryManual); onRefresh() },
@@ -110,7 +110,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Buka Shizuku, pilih **Mulai lewat debugging nirkabel**, ikuti petunjuknya. Ulangi tiap HP restart.",
                 "Kembali ke sini dan ketuk **Beri izin Shizuku**.",
             ),
-            note = "Membuat jendela mengambang sungguhan dan menjaga FloatSpace tetap hidup walau digeser dari recents. WiFi hanya perlu sekali tiap HP restart. Status: " +
+            note = "Untuk membuat jendela mengambang. Status: " +
                 (if (!diag.shizukuInstalled) "belum terpasang" else if (!diag.shizukuRunning) "terpasang, belum dijalankan" else if (!diag.shizukuGranted) "jalan, belum diberi izin" else "siap"),
             button = if (!diag.shizukuInstalled) "Buka halaman Shizuku" else if (!diag.shizukuRunning) "Buka Shizuku" else "Beri izin Shizuku",
         ) {
@@ -134,7 +134,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Nyalakan saklarnya dan setujui izinnya.",
                 "Kalau saklar abu-abu: **Info aplikasi** FloatSpace, titik tiga di pojok, **Izinkan pengaturan terbatas**, lalu ulangi.",
             ),
-            note = "Menjaga sidebar tetap hidup dan muncul lagi saat pindah aplikasi atau game. Tidak membaca isi layar. Kalau sistem mematikannya, FloatSpace menyalakannya lagi otomatis lewat Shizuku. Status: " +
+            note = "Menjaga sidebar tetap hidup. Tidak membaca isi layar. Status: " +
                 (if (diag.accessibility) "aktif" else "belum aktif"),
             button = "Buka pengaturan aksesibilitas",
             secondButton = "Buka info aplikasi",

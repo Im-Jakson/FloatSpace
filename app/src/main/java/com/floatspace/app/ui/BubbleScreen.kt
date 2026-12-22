@@ -47,7 +47,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         ScreenTitle("Bubble")
         GlassCard {
             Text(
-                "Muncul saat jendela diminimalkan. Ketuk untuk membuka lagi, seret ke × untuk menutup.",
+                "Muncul saat jendela diminimalkan.",
                 fontSize = 14.sp, lineHeight = 20.sp, color = Muted,
             )
         }
@@ -94,7 +94,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Menempel ke tepi layar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Text("Bubble menepi otomatis setelah digeser.", fontSize = 13.sp, color = Muted)
+                    Text("Menepi otomatis setelah digeser.", fontSize = 13.sp, color = Muted)
                 }
                 BubbleSwitch(prefs.snapToEdge) { prefs.updateSnapToEdge(it); refresh() }
             }
