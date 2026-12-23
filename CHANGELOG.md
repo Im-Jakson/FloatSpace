@@ -1,5 +1,12 @@
 # Catatan perubahan
 
+## 0.9.3-beta.1
+- FloatSpace muncul lagi di recents.
+- Penjaga yang menghidupkan paksa dihentikan: itu yang memicu ColorOS menghentikan paksa FloatSpace berulang kali. Setup menyarankan mengunci kartu FloatSpace di recents.
+- Ubah ukuran jendela hanya lewat pegangan di sudut kanan bawah. Area tepi tidak lagi bisa dipakai.
+- Tombol baru di toolbar untuk menyembunyikan atau menampilkan pegangan ukuran (tersembunyi = tidak bisa diubah ukurannya).
+- Setelan baru Mode layar: Standar atau Ala Mi-Freeform (uji), untuk mencoba memperbaiki jendela kosong di pemilih file.
+
 ## 0.9.2-beta.1
 - Perbaikan pembacaan layar: aktivitas aplikasi lain (misalnya Recents) tidak lagi salah dianggap tampil di jendela.
 - Log mencatat kenapa proses FloatSpace berhenti sebelumnya, dan isi layar jendela saat aplikasi lain muncul di dalamnya.

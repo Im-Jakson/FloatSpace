@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.9.2-beta.1"
+const val VERSION_LABEL = "0.9.3-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -61,6 +61,7 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var about by remember { mutableStateOf(false) }
     var kbDialog by remember { mutableStateOf(false) }
+    var modeDialog by remember { mutableStateOf(false) }
     val pending = listOf(diag.overlay, diag.notifications, diag.battery || prefs.batteryManual, diag.shizukuGranted, diag.accessibility).count { !it }
     val sizeNames = listOf("kecil", "sedang", "besar")
     Column(
@@ -84,6 +85,8 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Keyboard", if (prefs.keyboardInside) "Di dalam jendela" else "Di luar jendela") { kbDialog = true }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            SettingRow(Color(0xFF6A5ACD), Icons.Rounded.Build, "Mode layar", if (prefs.displayPublic) "Ala Mi-Freeform (uji)" else "Standar") { modeDialog = true }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF2A74D8), Icons.Rounded.Image, "Wallpaper", wallpaperName(prefs.wallpaper)) { onNav(Screen.WALLPAPER) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF5B6270), Icons.Rounded.Info, "Tentang FloatSpace", "Versi $VERSION_LABEL") { about = true }
@@ -100,6 +103,15 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             ChoiceCard("Di luar jendela", "Keyboard tampil di bawah layar, seperti biasa.", !prefs.keyboardInside) {
                 prefs.updateKeyboardInside(false); kbDialog = false
             }
+        }
+    }
+    if (modeDialog) {
+        FsDialog("Mode layar", onDismiss = { modeDialog = false }) {
+            Text("Cara membuat layar tempat aplikasi berjalan. Berlaku untuk jendela yang dibuka setelah ini. Kalau file manager atau pemilih dokumen jadi kosong, coba mode uji.", fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(14.dp))
+            ChoiceCard("Standar", "Layar dibuat server Shizuku.", !prefs.displayPublic) { prefs.updateDisplayPublic(false); modeDialog = false }
+            Spacer(Modifier.height(10.dp))
+            ChoiceCard("Ala Mi-Freeform (uji)", "Layar dibuat aplikasi dengan API publik.", prefs.displayPublic) { prefs.updateDisplayPublic(true); modeDialog = false }
         }
     }
     if (about) {

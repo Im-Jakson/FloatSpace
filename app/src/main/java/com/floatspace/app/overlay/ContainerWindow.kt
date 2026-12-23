@@ -33,6 +33,9 @@ import kotlin.math.min
 
 /** Tombol bergambar sederhana (tanpa file ikon). */
 private class ToolIcon(context: Context, private val kind: Int) : View(context) {
+    /** Hanya untuk tombol pegangan ukuran: true = pegangan disembunyikan (digambar dicoret). */
+    var off = false
+        set(v) { field = v; invalidate() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
@@ -58,6 +61,13 @@ private class ToolIcon(context: Context, private val kind: Int) : View(context) 
             }
             1 -> c.drawLine(cx - r, cy + r * 0.6f, cx + r, cy + r * 0.6f, paint)
             2 -> c.drawRoundRect(cx - r, cy - r, cx + r, cy + r, r * 0.3f, r * 0.3f, paint)
+            5 -> {
+                paint.alpha = if (off) 130 else 255
+                c.drawLine(cx - r * 0.2f, cy + r, cx + r, cy - r * 0.2f, paint)
+                c.drawLine(cx + r * 0.35f, cy + r, cx + r, cy + r * 0.35f, paint)
+                if (off) { paint.alpha = 255; c.drawLine(cx - r, cy - r, cx + r, cy + r, paint) }
+                paint.alpha = 255
+            }
             else -> {
                 c.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
                 c.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
@@ -197,6 +207,9 @@ class ContainerWindow(
             }
             btn(0) { back() }
             btn(4) { listener.onRotate(this@ContainerWindow) }
+            val gb = ToolIcon(ctx, 5)
+            gb.setOnClickListener { gripOn = !gripOn; gb.off = !gripOn; gripView?.visibility = if (gripOn) View.VISIBLE else View.GONE }
+            addView(gb, LinearLayout.LayoutParams(dp(44), dp(34)))
             btn(1) { listener.onMinimize(this@ContainerWindow) }
             btn(2) { listener.onFullscreen(this@ContainerWindow) }
             btn(3) { listener.onClose(this@ContainerWindow) }
@@ -206,14 +219,8 @@ class ContainerWindow(
         rootView.addView(handle, FrameLayout.LayoutParams(-1, handleH, Gravity.TOP))
         handle.setOnTouchListener(DragTouch())
 
-        // pegangan ukuran: sudut kanan bawah + tepi kanan + tepi bawah (di atas kartu, elevasi lebih tinggi)
+        // pegangan ukuran: hanya sudut kanan bawah (bisa disembunyikan lewat toolbar); tidak ada area ubah ukuran lain
         val z = dp(16).toFloat()
-        val edgeR = View(ctx)
-        rootView.addView(edgeR, FrameLayout.LayoutParams(dp(18), -1, Gravity.END).apply { topMargin = handleH + dp(30); bottomMargin = dp(40) })
-        edgeR.setOnTouchListener(ResizeTouch(true, false))
-        val edgeB = View(ctx)
-        rootView.addView(edgeB, FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM).apply { marginEnd = dp(40) ; marginStart = dp(30) })
-        edgeB.setOnTouchListener(ResizeTouch(false, true))
         val grip = object : View(ctx) {
             private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#B3FFFFFF"); style = Paint.Style.STROKE
@@ -227,6 +234,8 @@ class ContainerWindow(
         }
         rootView.addView(grip, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(4), dp(4)) })
         grip.setOnTouchListener(ResizeTouch(true, true))
+        grip.visibility = if (gripOn) View.VISIBLE else View.GONE
+        gripView = grip
 
         val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -525,6 +534,9 @@ class ContainerWindow(
             return true
         }
     }
+
+    private var gripOn = true
+    private var gripView: View? = null
 
     private inner class ResizeTouch(private val horiz: Boolean, private val vert: Boolean) : View.OnTouchListener {
         private var dx = 0f

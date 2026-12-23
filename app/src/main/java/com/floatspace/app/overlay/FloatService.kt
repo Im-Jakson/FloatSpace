@@ -75,12 +75,10 @@ class FloatService : Service() {
             if (stopping) return
             if (Prefs(this@FloatService).sidebarOn) {
                 val first = ticks == 0
-                val watch = ticks % 4 == 0
                 ticks++
                 io.execute {
                     runCatching { A11yAuto.ensure(this@FloatService) }
-                    if (watch) runCatching { Watchdog.ensure() }
-                    if (first) runCatching { logExitReasons(); Watchdog.readLog(); keepAlive() }
+                    if (first) runCatching { Watchdog.stop(); logExitReasons(); keepAlive() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -117,6 +115,7 @@ class FloatService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
+        ContainerEngine.appCtx = applicationContext
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val nm = getSystemService(NotificationManager::class.java)
@@ -191,7 +190,7 @@ class FloatService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         FloatLog.add("Aplikasi dihapus dari recents, sidebar dijaga tetap hidup")
-        // Tidak memulai ulang apa pun di sini: kalau sistem mematikan proses, penjaga di luar aplikasi yang menghidupkan lagi.
+        // Tidak memulai ulang apa pun: menghidupkan paksa dari latar membuat ColorOS menghentikan paksa aplikasi.
     }
 
     override fun onDestroy() {
@@ -204,7 +203,6 @@ class FloatService : Service() {
             runCatching { teardown() }
         } else {
             // Layanan dimatikan sistem: lepas jendela saja, layar virtual tetap di server dan dipulihkan nanti.
-            RestartReceiver.schedule(this, 1500)
             removeSidebar(); hideTarget()
             sessions.toList().forEach { removeBubble(it); it.cw?.detach() }
             sessions.clear()

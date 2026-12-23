@@ -91,7 +91,7 @@ fun SetupScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onRefresh: 
                 "Atau: **Pengaturan**, **Aplikasi**, **FloatSpace**, **Penggunaan baterai**, nyalakan **Izinkan aktivitas latar belakang**.",
                 "Kalau sudah diatur lewat menu HP, ketuk **Sudah kuatur manual**.",
             ),
-            note = "Supaya sidebar tidak ditutup sistem.",
+            note = "Supaya sidebar tidak ditutup sistem. Tips ColorOS: buka Recents, tahan kartu FloatSpace, pilih Kunci.",
             button = "Izinkan lewat dialog sistem",
             secondButton = if (prefs.batteryManual) "Batalkan tanda manual" else "Sudah kuatur manual",
             onSecond = { prefs.updateBatteryManual(!prefs.batteryManual); onRefresh() },
