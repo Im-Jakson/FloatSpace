@@ -80,7 +80,7 @@ class FloatService : Service() {
                 io.execute {
                     runCatching { A11yAuto.ensure(this@FloatService) }
                     if (watch) runCatching { Watchdog.ensure() }
-                    if (first) runCatching { Watchdog.readLog(); keepAlive() }
+                    if (first) runCatching { logExitReasons(); Watchdog.readLog(); keepAlive() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -652,6 +652,31 @@ class FloatService : Service() {
 
     // ---------------------------------------------------------------- jaga hidup, tarik aplikasi yang melompat
 
+    /** Catat kenapa proses FloatSpace berhenti sebelumnya (dimatikan sistem, force stop, memori, dll). */
+    private fun logExitReasons() {
+        try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val now = System.currentTimeMillis()
+            am.getHistoricalProcessExitReasons(packageName, 0, 6).filter { now - it.timestamp < 3 * 3600_000L }.forEach {
+                val r = when (it.reason) {
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "dihentikan pengguna"
+                    android.app.ApplicationExitInfo.REASON_SIGNALED -> "dimatikan sinyal ${it.status}"
+                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "memori rendah"
+                    android.app.ApplicationExitInfo.REASON_CRASH -> "crash"
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "crash native"
+                    android.app.ApplicationExitInfo.REASON_ANR -> "tidak merespons"
+                    android.app.ApplicationExitInfo.REASON_OTHER -> "lainnya"
+                    android.app.ApplicationExitInfo.REASON_FREEZER -> "dibekukan sistem"
+                    android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "izin berubah"
+                    android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "layanan yang dipakai mati"
+                    else -> "kode ${it.reason}"
+                }
+                val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(it.timestamp))
+                FloatLog.add("Proses berhenti $t: $r, ${it.description ?: "-"}")
+            }
+        } catch (_: Throwable) {}
+    }
+
     private fun keepAlive() {
         val p = packageName
         Shizu.exec("cmd deviceidle whitelist +$p; cmd appops set $p RUN_IN_BACKGROUND allow; cmd appops set $p RUN_ANY_IN_BACKGROUND allow; am set-standby-bucket $p active", log = false)
@@ -694,7 +719,14 @@ class FloatService : Service() {
         for ((i, m) in marks.withIndex()) {
             if (m.groupValues[1].toIntOrNull() != id) continue
             val end = if (i + 1 < marks.size) marks[i + 1].range.first else out.length
-            return out.substring(m.range.first, end)
+            // Hanya isi yang menjorok di bawah judul layar; bagian global di akhir dump bukan milik layar ini.
+            val lines = out.substring(m.range.first, end).lines()
+            val sb = StringBuilder(lines[0])
+            for (l in lines.drop(1)) {
+                if (l.isNotEmpty() && !l[0].isWhitespace()) break
+                sb.append('\n').append(l)
+            }
+            return sb.toString()
         }
         return null
     }
@@ -706,6 +738,8 @@ class FloatService : Service() {
             val sec = displaySection(out, id) ?: continue
             val rec = Regex("ResumedActivity: ActivityRecord\\{\\S+ u\\d+ ([\\w.]+)/(\\S+) t\\d+").find(sec) ?: continue
             val comp = rec.groupValues[1] + "/" + rec.groupValues[2]
+            val tid = Regex("ActivityRecord\\{\\S+ u\\d+ \\S+ t(\\d+)").find(rec.value)?.groupValues?.get(1)
+            if (tid != null && !Regex("#$tid\\b").containsMatchIn(sec)) continue
             if (comp == s.lastAct) continue
             s.lastAct = comp
             val so = runCatching {
@@ -720,7 +754,11 @@ class FloatService : Service() {
                 fromDump != null -> fromDump.contains("landscape")
                 else -> null
             }
-            FloatLog.add("Orientasi ${s.pkg}: $comp manifest=$so dump=${fromDump ?: "-"} -> ${want ?: "tetap"}")
+            FloatLog.add("Layar $id menampilkan $comp (arah manifest=$so, dump=${fromDump ?: "-"} -> ${want ?: "tetap"})")
+            if (!comp.startsWith(s.pkg + "/")) {
+                val tasks = sec.lines().filter { it.contains("Task{") || it.contains("mResumedActivity") || it.contains("ResumedActivity") }.take(6).joinToString(" | ") { it.trim().take(110) }
+                FloatLog.add("Isi layar $id: $tasks")
+            }
             val w = s.cw ?: continue
             if (want != null && want != s.landscape) main.post { containerListener.onOrientation(w, want) }
         }

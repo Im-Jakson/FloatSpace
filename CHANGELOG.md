@@ -1,5 +1,9 @@
 # Catatan perubahan
 
+## 0.9.2-beta.1
+- Perbaikan pembacaan layar: aktivitas aplikasi lain (misalnya Recents) tidak lagi salah dianggap tampil di jendela.
+- Log mencatat kenapa proses FloatSpace berhenti sebelumnya, dan isi layar jendela saat aplikasi lain muncul di dalamnya.
+
 ## 0.9.1-beta.1
 - Dipelajari dari Mi-Freeform: perubahan arah, tugas yang pindah layar, dan tugas yang selesai dipantau lewat pendengar tugas sistem (ITaskStackListener) di server, bukan dicek berkala.
 - Aplikasi yang muncul di layar utama setelah jendela disentuh (pemilih file dll) dikembalikan ke jendela lewat pemindahan tugas.
