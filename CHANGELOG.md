@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 0.9.1-beta.1
+- Dipelajari dari Mi-Freeform: perubahan arah, tugas yang pindah layar, dan tugas yang selesai dipantau lewat pendengar tugas sistem (ITaskStackListener) di server, bukan dicek berkala.
+- Aplikasi yang muncul di layar utama setelah jendela disentuh (pemilih file dll) dikembalikan ke jendela lewat pemindahan tugas.
+- Jendela tertutup sendiri kalau aplikasinya selesai dari dalam.
+- FloatSpace tidak lagi muncul di daftar recents, jadi tidak bisa tergeser dari sana.
+
 ## 0.9.0-beta.1
 - Mesin jendela pindah ke server Shizuku di luar aplikasi: layar virtual dan aplikasi di dalamnya tetap hidup walau FloatSpace dihapus dari recents, dan jendelanya muncul lagi saat FloatSpace hidup kembali.
 - Penjaga bisa menghidupkan lagi FloatSpace (sebelumnya ditolak sistem).

@@ -47,6 +47,10 @@ object ContainerEngine {
     private val inputThread = HandlerThread("fs-input").apply { start() }
     private val inputHandler = Handler(inputThread.looper)
 
+    fun prepare() = bypass()
+
+    fun systemStub(binderName: String, iface: String): Any = stubOf(binderName, iface)
+
     private fun bypass() {
         if (bypassed) return
         bypassed = true

@@ -17,10 +17,18 @@ object ServerLink {
     @Volatile private var binding = false
     private var appCtx: Context? = null
     var onConnected: (() -> Unit)? = null
+    var onOrientation: ((Int, Boolean) -> Unit)? = null
+    var onTaskGone: ((Int) -> Unit)? = null
+
+    private val callback = object : IFloatCallback.Stub() {
+        override fun onOrientation(displayId: Int, landscape: Boolean) { this@ServerLink.onOrientation?.invoke(displayId, landscape) }
+        override fun onTaskGone(displayId: Int) { this@ServerLink.onTaskGone?.invoke(displayId) }
+    }
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             srv = IFloatServer.Stub.asInterface(binder)
+            runCatching { srv?.setCallback(callback) }
             binding = false
             FloatLog.add("Server Shizuku tersambung")
             latch.countDown()

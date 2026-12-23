@@ -2,6 +2,7 @@ package com.floatspace.app.server;
 
 import android.view.Surface;
 import android.view.MotionEvent;
+import com.floatspace.app.server.IFloatCallback;
 
 interface IFloatServer {
     void destroy() = 16777114;
@@ -14,4 +15,5 @@ interface IFloatServer {
     boolean freeze(int id, int rotation) = 7;
     String list() = 8;
     String takeLog() = 9;
+    void setCallback(IFloatCallback cb) = 10;
 }

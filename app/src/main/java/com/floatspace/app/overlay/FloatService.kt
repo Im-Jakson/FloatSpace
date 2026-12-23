@@ -131,6 +131,13 @@ class FloatService : Service() {
         main.postDelayed(a11yCheck, 1500)
         main.postDelayed(jumpCheck, 2000)
         ServerLink.onConnected = { io.execute { runCatching { adoptAll() } } }
+        ServerLink.onOrientation = { d, land ->
+            main.post {
+                val cw = sessions.firstOrNull { it.cw?.displayId() == d }?.cw
+                if (cw != null) containerListener.onOrientation(cw, land)
+            }
+        }
+        ServerLink.onTaskGone = { d -> main.postDelayed({ checkGone(d) }, 1500) }
         io.execute { ServerLink.connect(this) }
     }
 
@@ -190,6 +197,8 @@ class FloatService : Service() {
     override fun onDestroy() {
         main.removeCallbacks(a11yCheck)
         main.removeCallbacks(jumpCheck)
+        ServerLink.onOrientation = null
+        ServerLink.onTaskGone = null
         getSharedPreferences(Prefs.NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefListener)
         if (stopping || !Prefs(this).sidebarOn) {
             runCatching { teardown() }
@@ -667,6 +676,16 @@ class FloatService : Service() {
                 }
             }
             main.postDelayed(this, 1500)
+        }
+    }
+
+    /** Tugas aplikasi di layar [d] selesai (aplikasi ditutup dari dalam): tutup jendelanya kalau layar itu memang kosong. */
+    private fun checkGone(d: Int) {
+        val s = sessions.firstOrNull { it.cw?.displayId() == d } ?: return
+        io.execute {
+            val out = Shizu.exec("dumpsys activity activities", timeoutMs = 9000, log = false).out
+            val sec = displaySection(out, d) ?: return@execute
+            if (!sec.contains("ActivityRecord{")) main.post { if (sessions.contains(s)) close(s) }
         }
     }
 

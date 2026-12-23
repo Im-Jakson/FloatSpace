@@ -1,5 +1,6 @@
 package com.floatspace.app.server
 
+import android.app.ActivityManager
 import android.view.MotionEvent
 import android.view.Surface
 import com.floatspace.app.data.FloatLog
@@ -15,7 +16,96 @@ class FloatServer : IFloatServer.Stub() {
     private val displays = ConcurrentHashMap<Int, VDisplay>()
     private val names = ConcurrentHashMap<Int, String>()
 
-    init { ContainerEngine.direct = true }
+    @Volatile private var cb: IFloatCallback? = null
+    private val taskDisplay = ConcurrentHashMap<Int, Int>()
+    @Volatile private var touchId = -1
+    @Volatile private var touchAt = 0L
+    private var atm: Any? = null
+
+    init {
+        ContainerEngine.direct = true
+        startWatching()
+    }
+
+    override fun setCallback(cb: IFloatCallback?) { this.cb = cb }
+
+    // ---------------------------------------------------------------- pemantau tugas (seperti Mi-Freeform: ITaskStackListener)
+
+    private val watcher = object : android.app.TaskStackListener() {
+        override fun onTaskDisplayChanged(taskId: Int, newDisplayId: Int) = taskDisplayChanged(taskId, newDisplayId)
+        override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) = movedToFront(taskInfo)
+        override fun onTaskRemovalStarted(taskInfo: ActivityManager.RunningTaskInfo) = removalStarted(taskInfo)
+        override fun onTaskRequestedOrientationChanged(taskId: Int, requestedOrientation: Int) = orientation(taskId, requestedOrientation)
+        override fun onActivityRequestedOrientationChanged(taskId: Int, requestedOrientation: Int) = orientation(taskId, requestedOrientation)
+    }
+
+    private fun startWatching() {
+        try {
+            ContainerEngine.prepare()
+            val a = ContainerEngine.systemStub("activity_task", "android.app.IActivityTaskManager")
+            atm = a
+            val m = a.javaClass.methods.first { it.name == "registerTaskStackListener" }
+            m.invoke(a, watcher)
+            FloatLog.add("Pemantau tugas aktif")
+        } catch (t: Throwable) {
+            FloatLog.add("Pemantau tugas gagal: " + t.javaClass.simpleName + " " + ((t.cause ?: t).localizedMessage ?: "").take(120))
+        }
+    }
+
+    private fun moveTo(taskId: Int, display: Int): Boolean {
+        val a = atm ?: return false
+        val m = a.javaClass.methods.firstOrNull { it.name == "moveRootTaskToDisplay" && it.parameterTypes.size == 2 }
+            ?: a.javaClass.methods.firstOrNull { it.name == "moveStackToDisplay" && it.parameterTypes.size == 2 }
+            ?: return false
+        return try {
+            m.invoke(a, taskId, display)
+            FloatLog.add("Tugas $taskId dipindah ke layar $display")
+            true
+        } catch (t: Throwable) {
+            FloatLog.add("Pindah tugas $taskId gagal: " + t.javaClass.simpleName + " " + ((t.cause ?: t).localizedMessage ?: "").take(100))
+            false
+        }
+    }
+
+    private fun taskDisplayChanged(taskId: Int, newDisplayId: Int) {
+        if (displays.containsKey(newDisplayId)) { taskDisplay[taskId] = newDisplayId; return }
+        val old = taskDisplay[taskId] ?: return
+        if (newDisplayId == 0 && displays.containsKey(old)) {
+            FloatLog.add("Tugas $taskId keluar dari layar $old, dikembalikan")
+            moveTo(taskId, old)
+        }
+    }
+
+    private fun movedToFront(info: ActivityManager.RunningTaskInfo) {
+        val tid = info.taskId
+        val disp = try { ActivityManager.RunningTaskInfo::class.java.getField("displayId").getInt(info) } catch (_: Throwable) { -1 }
+        if (displays.containsKey(disp)) { taskDisplay[tid] = disp; return }
+        if (disp != 0 || taskDisplay.containsKey(tid)) return
+        if (System.currentTimeMillis() - touchAt > 4000 || !displays.containsKey(touchId)) return
+        val pkg = info.baseActivity?.packageName ?: return
+        if (pkg == "com.floatspace.app" || pkg == "com.android.systemui" || pkg.contains("launcher") || pkg.contains("home")) return
+        FloatLog.add("$pkg dibuka di layar utama setelah jendela disentuh, dipindah ke layar $touchId")
+        if (moveTo(tid, touchId)) taskDisplay[tid] = touchId
+    }
+
+    private fun removalStarted(info: ActivityManager.RunningTaskInfo) {
+        val d = taskDisplay.remove(info.taskId) ?: return
+        if (displays.containsKey(d)) notify { it.onTaskGone(d) }
+    }
+
+    private fun orientation(taskId: Int, o: Int) {
+        val d = taskDisplay[taskId] ?: return
+        val land = o in intArrayOf(0, 6, 8, 11)
+        val port = o in intArrayOf(1, 7, 9, 12)
+        if (!land && !port) return
+        FloatLog.add("Tugas $taskId di layar $d minta ${if (land) "landscape" else "potret"} ($o)")
+        notify { it.onOrientation(d, land) }
+    }
+
+    private fun notify(block: (IFloatCallback) -> Unit) {
+        val c = cb ?: return
+        try { block(c) } catch (_: Throwable) { cb = null }
+    }
 
     override fun destroy() {
         displays.values.forEach { runCatching { ContainerEngine.releaseLocal(it) } }
@@ -47,6 +137,8 @@ class FloatServer : IFloatServer.Stub() {
 
     override fun touch(id: Int, ev: MotionEvent?) {
         if (ev == null) return
+        touchId = id
+        touchAt = System.currentTimeMillis()
         val d = displays[id]
         if (d == null) { ev.recycle(); return }
         ContainerEngine.injectTouchLocal(d, ev)
