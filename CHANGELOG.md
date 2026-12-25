@@ -1,5 +1,8 @@
 # Catatan perubahan
 
+## 0.9.5-beta.1
+- Penjaga mencoba dua cara menghidupkan lagi secara bergantian (siaran ke aplikasi, dan perintah layanan) dan mencatat cara mana yang dipakai, supaya kelihatan mana yang tidak dimatikan sistem.
+
 ## 0.9.4-beta.1
 - Penjaga di luar proses (skrip lewat Shizuku) dihidupkan lagi, tapi dengan pengaman: kalau setelah 3 kali dihidupkan sistem tetap mematikan aplikasi, penjaga berhenti 10 menit supaya tidak jadi loop.
 - Penjaga dicek sungguhan: skrip dipastikan ada, hasil perintah diperiksa, tidak berjalan ganda, dan statusnya masuk log.

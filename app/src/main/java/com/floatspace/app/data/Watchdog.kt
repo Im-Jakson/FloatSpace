@@ -9,18 +9,18 @@ import android.util.Base64
  */
 object Watchdog {
     private const val DIR = "/data/local/tmp"
-    private const val SCRIPT = "$DIR/fs_wd.sh"
-    private const val FLAG = "$DIR/fs_wd.on"
-    private const val LOG = "$DIR/fs_wd.log"
+    private const val SCRIPT = "$DIR/fs_wd4.sh"
+    private const val FLAG = "$DIR/fs_wd4.on"
+    private const val LOG = "$DIR/fs_wd4.log"
     private var installed = false
 
     private val body = """
         PKG=com.floatspace.app
-        LOCK=$DIR/fs_wd.pid
+        LOCK=$DIR/fs_wd4.pid
         LOG=$LOG
         FLAG=$FLAG
         CMP=${'$'}PKG/${'$'}PKG.overlay.FloatAccessibilityService
-        GAVEUP=$DIR/fs_wd.gaveup
+        GAVEUP=$DIR/fs_wd4.gaveup
         if [ -f ${'$'}LOCK ] && kill -0 ${'$'}(cat ${'$'}LOCK) 2>/dev/null; then exit 0; fi
         if [ -f ${'$'}GAVEUP ]; then
           last=${'$'}(cat ${'$'}GAVEUP); now=${'$'}(date +%s)
@@ -41,9 +41,13 @@ object Watchdog {
                  settings put secure enabled_accessibility_services "${'$'}n"
                  settings put secure accessibility_enabled 1 ;;
             esac
-            out=${'$'}(am start-foreground-service -n ${'$'}PKG/.overlay.FloatService 2>&1)
+            if [ ${'$'}((burst%2)) -eq 0 ]; then
+              m=siaran; out=${'$'}(am broadcast -n ${'$'}PKG/.overlay.RestartReceiver -a com.floatspace.app.action.RESTART 2>&1)
+            else
+              m=layanan; out=${'$'}(am start-foreground-service -n ${'$'}PKG/.overlay.FloatService 2>&1)
+            fi
             burst=${'$'}((burst+1)); calm=0
-            echo "${'$'}(date +%H:%M:%S) hidupkan lagi (${'$'}burst): ${'$'}out" >> ${'$'}LOG
+            echo "${'$'}(date +%H:%M:%S) hidupkan lagi (${'$'}burst, ${'$'}m): ${'$'}out" >> ${'$'}LOG
             case "${'$'}out" in
               *"not found"*|*Error*) fails=${'$'}((fails+1)) ;;
               *) fails=0 ;;
@@ -75,6 +79,7 @@ object Watchdog {
                 return
             }
             installed = true
+            Shizu.exec("rm -f $DIR/fs_wd.on", log = false) // hentikan penjaga versi lama kalau masih ada
             FloatLog.add("Penjaga dipasang")
         }
         Shizu.exec("touch $FLAG", log = false)
@@ -88,12 +93,12 @@ object Watchdog {
 
     /** True kalau proses penjaga hidup. */
     fun running(): Boolean =
-        Shizu.exec("[ -f $DIR/fs_wd.pid ] && kill -0 \$(cat $DIR/fs_wd.pid) 2>/dev/null && echo ok", log = false).out.contains("ok")
+        Shizu.exec("[ -f $DIR/fs_wd4.pid ] && kill -0 \$(cat $DIR/fs_wd4.pid) 2>/dev/null && echo ok", log = false).out.contains("ok")
 
     /** Hentikan penjaga (sidebar dimatikan). */
     fun stop() {
         if (!Shizu.granted()) return
-        Shizu.exec("rm -f $FLAG $DIR/fs_wd.gaveup", log = false)
+        Shizu.exec("rm -f $FLAG $DIR/fs_wd4.gaveup", log = false)
         FloatLog.add("Penjaga dihentikan")
     }
 
