@@ -1,5 +1,8 @@
 # Catatan perubahan
 
+## 0.9.7-beta.1
+- Penjaga dihidupkan lagi sebagai percobaan: menunggu 25 detik setelah aplikasi mati, lalu mengirim satu siaran BOOT_COMPLETED ke penerima aplikasi (bukan menghidupkan layanan langsung). Maksimal 2 percobaan, lalu istirahat 10 menit.
+
 ## 0.9.6-beta.1
 - Penjaga shell dimatikan: log membuktikan tiap penghidupan dari shell (siaran maupun layanan) dimatikan sistem sekitar 6 detik kemudian. Skrip lama dihentikan saat aplikasi mulai.
 - Pilihan Mode layar dihapus.

@@ -41,8 +41,12 @@ object Watchdog {
                  settings put secure enabled_accessibility_services "${'$'}n"
                  settings put secure accessibility_enabled 1 ;;
             esac
+            if [ ${'$'}burst -eq 0 ]; then
+              sleep 25
+              if [ -n "${'$'}(pidof ${'$'}PKG)" ]; then continue; fi
+            fi
             if [ ${'$'}((burst%2)) -eq 0 ]; then
-              m=siaran; out=${'$'}(am broadcast -n ${'$'}PKG/.overlay.RestartReceiver -a com.floatspace.app.action.RESTART 2>&1)
+              m=boot; out=${'$'}(am broadcast -n ${'$'}PKG/.overlay.RestartReceiver -a android.intent.action.BOOT_COMPLETED 2>&1)
             else
               m=layanan; out=${'$'}(am start-foreground-service -n ${'$'}PKG/.overlay.FloatService 2>&1)
             fi
@@ -53,7 +57,7 @@ object Watchdog {
               *) fails=0 ;;
             esac
             if [ ${'$'}fails -ge 5 ]; then echo "${'$'}(date +%H:%M:%S) berhenti: perintah gagal terus" >> ${'$'}LOG; rm -f ${'$'}LOCK; exit 0; fi
-            if [ ${'$'}burst -ge 3 ]; then
+            if [ ${'$'}burst -ge 2 ]; then
               echo "${'$'}(date +%H:%M:%S) berhenti: sistem mematikan aplikasi berulang, istirahat 10 menit" >> ${'$'}LOG
               date +%s > ${'$'}GAVEUP; rm -f ${'$'}LOCK; exit 0
             fi

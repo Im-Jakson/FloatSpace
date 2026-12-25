@@ -75,11 +75,13 @@ class FloatService : Service() {
             if (stopping) return
             if (Prefs(this@FloatService).sidebarOn) {
                 val first = ticks == 0
+                val watch = ticks % 4 == 0
                 ticks++
                 io.execute {
                     runCatching { A11yAuto.ensure(this@FloatService) }
                     runCatching { ServerLink.connect(this@FloatService) }
-                    if (first) runCatching { Watchdog.stop(); logExitReasons(); Watchdog.readLog(); keepAlive() }
+                    if (watch) runCatching { Watchdog.ensure() }
+                    if (first) runCatching { logExitReasons(); Watchdog.readLog(); keepAlive() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -192,8 +194,7 @@ class FloatService : Service() {
         super.onTaskRemoved(rootIntent)
         FloatLog.add("Aplikasi dihapus dari recents")
         if (stopping || !Prefs(this).sidebarOn) return
-        // Satu alarm sekali pakai (bukan berulang). Penjaga shell tidak dipakai: di ColorOS tiap penghidupan
-        // dari shell dimatikan sistem sekitar 6 detik kemudian (terbukti di log).
+        io.execute { runCatching { Watchdog.ensure() } }
         RestartReceiver.schedule(this, 3000)
     }
 
