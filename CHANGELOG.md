@@ -1,5 +1,12 @@
 # Catatan perubahan
 
+## 0.9.4-beta.1
+- Penjaga di luar proses (skrip lewat Shizuku) dihidupkan lagi, tapi dengan pengaman: kalau setelah 3 kali dihidupkan sistem tetap mematikan aplikasi, penjaga berhenti 10 menit supaya tidak jadi loop.
+- Penjaga dicek sungguhan: skrip dipastikan ada, hasil perintah diperiksa, tidak berjalan ganda, dan statusnya masuk log.
+- FloatService tidak lagi mematikan penjaga saat sidebar aktif. Penjaga hanya berhenti kalau sidebar dimatikan.
+- Saat dihapus dari recents: penjaga dipastikan hidup dan satu alarm sekali pakai dipasang.
+- Sambungan ke server Shizuku dicoba tersambung lagi tiap pemeriksaan berkala.
+
 ## 0.9.3-beta.1
 - FloatSpace muncul lagi di recents.
 - Penjaga yang menghidupkan paksa dihentikan: itu yang memicu ColorOS menghentikan paksa FloatSpace berulang kali. Setup menyarankan mengunci kartu FloatSpace di recents.

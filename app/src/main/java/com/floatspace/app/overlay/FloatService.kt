@@ -75,10 +75,13 @@ class FloatService : Service() {
             if (stopping) return
             if (Prefs(this@FloatService).sidebarOn) {
                 val first = ticks == 0
+                val watch = ticks % 4 == 0
                 ticks++
                 io.execute {
                     runCatching { A11yAuto.ensure(this@FloatService) }
-                    if (first) runCatching { Watchdog.stop(); logExitReasons(); keepAlive() }
+                    runCatching { ServerLink.connect(this@FloatService) }
+                    if (watch) runCatching { Watchdog.ensure() }
+                    if (first) runCatching { logExitReasons(); Watchdog.readLog(); keepAlive() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -189,8 +192,12 @@ class FloatService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        FloatLog.add("Aplikasi dihapus dari recents, sidebar dijaga tetap hidup")
-        // Tidak memulai ulang apa pun: menghidupkan paksa dari latar membuat ColorOS menghentikan paksa aplikasi.
+        FloatLog.add("Aplikasi dihapus dari recents")
+        if (stopping || !Prefs(this).sidebarOn) return
+        // Pastikan penjaga di luar proses hidup, dan pasang satu alarm sekali pakai (bukan berulang).
+        // Alarm bisa ikut terhapus kalau sistem menghentikan paksa paketnya; penjaga yang jadi cadangan utama.
+        io.execute { runCatching { Watchdog.ensure() } }
+        RestartReceiver.schedule(this, 3000)
     }
 
     override fun onDestroy() {

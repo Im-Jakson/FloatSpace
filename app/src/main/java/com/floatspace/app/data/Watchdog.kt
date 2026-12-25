@@ -20,7 +20,13 @@ object Watchdog {
         LOG=$LOG
         FLAG=$FLAG
         CMP=${'$'}PKG/${'$'}PKG.overlay.FloatAccessibilityService
+        GAVEUP=$DIR/fs_wd.gaveup
         if [ -f ${'$'}LOCK ] && kill -0 ${'$'}(cat ${'$'}LOCK) 2>/dev/null; then exit 0; fi
+        if [ -f ${'$'}GAVEUP ]; then
+          last=${'$'}(cat ${'$'}GAVEUP); now=${'$'}(date +%s)
+          if [ ${'$'}((now-last)) -lt 600 ]; then exit 0; fi
+          rm -f ${'$'}GAVEUP
+        fi
         echo ${'$'}${'$'} > ${'$'}LOCK
         fails=0
         burst=0
@@ -42,8 +48,12 @@ object Watchdog {
               *"not found"*|*Error*) fails=${'$'}((fails+1)) ;;
               *) fails=0 ;;
             esac
-            if [ ${'$'}fails -ge 5 ]; then rm -f ${'$'}LOCK; exit 0; fi
-            if [ ${'$'}burst -ge 3 ]; then sleep 40; else sleep 4; fi
+            if [ ${'$'}fails -ge 5 ]; then echo "${'$'}(date +%H:%M:%S) berhenti: perintah gagal terus" >> ${'$'}LOG; rm -f ${'$'}LOCK; exit 0; fi
+            if [ ${'$'}burst -ge 3 ]; then
+              echo "${'$'}(date +%H:%M:%S) berhenti: sistem mematikan aplikasi berulang, istirahat 10 menit" >> ${'$'}LOG
+              date +%s > ${'$'}GAVEUP; rm -f ${'$'}LOCK; exit 0
+            fi
+            sleep 4
           else
             calm=${'$'}((calm+1))
             if [ ${'$'}calm -ge 12 ]; then burst=0; fi
@@ -56,27 +66,41 @@ object Watchdog {
     @Synchronized
     fun ensure() {
         if (!Shizu.granted()) return
-        if (!installed) {
+        if (!installed || !has(SCRIPT)) {
             val b64 = Base64.encodeToString(body.toByteArray(), Base64.NO_WRAP)
-            Shizu.exec("echo $b64 | base64 -d > $SCRIPT && touch $FLAG", log = false)
+            val r = Shizu.exec("echo $b64 | base64 -d > $SCRIPT && chmod 755 $SCRIPT", log = false)
+            if (r.code != 0 || !has(SCRIPT)) {
+                installed = false
+                FloatLog.add("Penjaga gagal dipasang (kode ${r.code}) ${r.out.trim().take(80)}")
+                return
+            }
             installed = true
             FloatLog.add("Penjaga dipasang")
-        } else {
-            Shizu.exec("touch $FLAG", log = false)
         }
+        Shizu.exec("touch $FLAG", log = false)
+        if (running()) return
         Shizu.exec("( nohup setsid sh $SCRIPT >/dev/null 2>&1 & )", log = false)
+        Thread.sleep(600)
+        FloatLog.add(if (running()) "Penjaga berjalan" else "Penjaga tidak berjalan (mungkin istirahat setelah dimatikan sistem berulang)")
     }
+
+    private fun has(path: String) = Shizu.exec("[ -s $path ] && echo ok", log = false).out.contains("ok")
+
+    /** True kalau proses penjaga hidup. */
+    fun running(): Boolean =
+        Shizu.exec("[ -f $DIR/fs_wd.pid ] && kill -0 \$(cat $DIR/fs_wd.pid) 2>/dev/null && echo ok", log = false).out.contains("ok")
 
     /** Hentikan penjaga (sidebar dimatikan). */
     fun stop() {
         if (!Shizu.granted()) return
-        Shizu.exec("rm -f $FLAG", log = false)
+        Shizu.exec("rm -f $FLAG $DIR/fs_wd.gaveup", log = false)
+        FloatLog.add("Penjaga dihentikan")
     }
 
     /** Salin catatan penjaga ke log aplikasi. */
     fun readLog() {
         if (!Shizu.granted()) return
-        val out = Shizu.exec("tail -n 4 $LOG 2>/dev/null", log = false).out.trim()
+        val out = Shizu.exec("tail -n 6 $LOG 2>/dev/null", log = false).out.trim()
         if (out.isNotEmpty()) FloatLog.add("Penjaga: " + out.replace("\n", " | "))
     }
 }
