@@ -1,5 +1,9 @@
 # Catatan perubahan
 
+## 0.9.6-beta.1
+- Penjaga shell dimatikan: log membuktikan tiap penghidupan dari shell (siaran maupun layanan) dimatikan sistem sekitar 6 detik kemudian. Skrip lama dihentikan saat aplikasi mulai.
+- Pilihan Mode layar dihapus.
+
 ## 0.9.5-beta.1
 - Penjaga mencoba dua cara menghidupkan lagi secara bergantian (siaran ke aplikasi, dan perintah layanan) dan mencatat cara mana yang dipakai, supaya kelihatan mana yang tidak dimatikan sistem.
 

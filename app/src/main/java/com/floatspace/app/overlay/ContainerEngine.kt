@@ -52,20 +52,6 @@ object ContainerEngine {
     /** Diisi FloatService; dipakai mode layar "ala Mi-Freeform" (layar virtual dibuat dengan API publik di proses aplikasi). */
     @Volatile var appCtx: android.content.Context? = null
 
-    private fun createPublic(name: String, w: Int, h: Int, dpi: Int, surface: Surface): VDisplay? = try {
-        val ctx = appCtx ?: throw IllegalStateException("konteks belum ada")
-        val dmgr = ctx.getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        val vd = dmgr.createVirtualDisplay(name, w, h, dpi, null, android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION)
-        if (vd == null) { FloatLog.add("Layar publik: createVirtualDisplay mengembalikan null"); null }
-        else {
-            vd.surface = surface
-            val id = vd.display.displayId
-            FloatLog.add("Layar virtual dibuat (mode publik): id $id (${w}x$h, ${dpi}dpi, flag PRESENTATION)")
-            VDisplay(id, vd, Unit, w, h, dpi)
-        }
-    } catch (t: Throwable) {
-        FloatLog.add("Layar publik gagal: " + describe(t)); null
-    }
 
     fun systemStub(binderName: String, iface: String): Any = stubOf(binderName, iface)
 
@@ -284,12 +270,6 @@ object ContainerEngine {
     }
 
     fun create(name: String, w: Int, h: Int, dpi: Int, surface: Surface): VDisplay? {
-        val pub = appCtx?.getSharedPreferences(com.floatspace.app.data.Prefs.NAME, android.content.Context.MODE_PRIVATE)
-            ?.getBoolean("display_public", false) == true
-        if (pub) {
-            createPublic(name, w, h, dpi, surface)?.let { return it }
-            FloatLog.add("Mode publik gagal, pakai mode server")
-        }
         val s = com.floatspace.app.server.ServerLink.await(2500)
         if (s != null) {
             try {

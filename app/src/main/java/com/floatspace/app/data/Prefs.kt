@@ -42,8 +42,6 @@ class Prefs(context: Context) {
         private set
     var keyboardInside by mutableStateOf(sp.getBoolean(KEY_IME, true))
         private set
-    var displayPublic by mutableStateOf(sp.getBoolean("display_public", false))
-        private set
     var dockButton by mutableIntStateOf(
         sp.getInt(KEY_DOCK_BTN, intArrayOf(40, 46, 54)[sp.getInt(KEY_SIDEBAR_SIZE, 1).coerceIn(0, 2)]),
     )
@@ -110,7 +108,6 @@ class Prefs(context: Context) {
     fun updateSnapToEdge(v: Boolean) { snapToEdge = v; sp.edit().putBoolean(KEY_SNAP, v).apply() }
     fun updateBubblesOn(v: Boolean) { bubblesOn = v; sp.edit().putBoolean(KEY_BUBBLES, v).apply() }
     fun updateKeyboardInside(v: Boolean) { keyboardInside = v; sp.edit().putBoolean(KEY_IME, v).apply() }
-    fun updateDisplayPublic(v: Boolean) { displayPublic = v; sp.edit().putBoolean("display_public", v).apply() }
     fun updateDockButton(v: Int) { dockButton = v; sp.edit().putInt(KEY_DOCK_BTN, v).apply() }
     fun updateDockLength(v: Int) { dockLength = v; sp.edit().putInt(KEY_DOCK_LEN, v).apply() }
     fun updateDockPadding(v: Int) { dockPadding = v; sp.edit().putInt(KEY_DOCK_PAD, v).apply() }
