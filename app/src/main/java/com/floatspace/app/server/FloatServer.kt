@@ -23,6 +23,7 @@ class FloatServer : IFloatServer.Stub() {
     private var atm: Any? = null
 
     init {
+        FloatLog.add("Server mulai: pid ${android.os.Process.myPid()}, uid ${android.os.Process.myUid()}")
         ContainerEngine.direct = true
         startWatching()
     }

@@ -1,5 +1,8 @@
 # Catatan perubahan
 
+## 0.9.8-beta.1
+- Log diagnostik: pid proses aplikasi dan pid server, kepentingan proses saat berhenti, dan identitas proses pengirim force-stop (dibaca dari /proc). Tanpa perubahan perilaku.
+
 ## 0.9.7-beta.1
 - Penjaga dihidupkan lagi sebagai percobaan: menunggu 25 detik setelah aplikasi mati, lalu mengirim satu siaran BOOT_COMPLETED ke penerima aplikasi (bukan menghidupkan layanan langsung). Maksimal 2 percobaan, lalu istirahat 10 menit.
 

@@ -82,6 +82,7 @@ class FloatService : Service() {
                     runCatching { ServerLink.connect(this@FloatService) }
                     if (watch) runCatching { Watchdog.ensure() }
                     if (first) runCatching { logExitReasons(); Watchdog.readLog(); keepAlive() }
+                    if (first) runCatching { FloatLog.add("Proses aplikasi pid ${android.os.Process.myPid()}"); ServerLink.pullLog() }
                 }
             }
             main.postDelayed(this, 15_000)
@@ -192,7 +193,7 @@ class FloatService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        FloatLog.add("Aplikasi dihapus dari recents")
+        FloatLog.add("Aplikasi dihapus dari recents (pid ${android.os.Process.myPid()})")
         if (stopping || !Prefs(this).sidebarOn) return
         io.execute { runCatching { Watchdog.ensure() } }
         RestartReceiver.schedule(this, 3000)
@@ -675,7 +676,14 @@ class FloatService : Service() {
                     else -> "kode ${it.reason}"
                 }
                 val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(it.timestamp))
-                FloatLog.add("Proses berhenti $t: $r, ${it.description ?: "-"}")
+                FloatLog.add("Proses berhenti $t: $r, pid ${it.pid}, kepentingan ${it.importance}, ${it.description ?: "-"}")
+            }
+            // Siapa pengirim force-stop? Ambil nama proses dari pid di deskripsi (kalau masih ada).
+            val pids = am.getHistoricalProcessExitReasons(packageName, 0, 6)
+                .mapNotNull { Regex("from pid (\\d+)").find(it.description ?: "")?.groupValues?.get(1) }.toSet()
+            for (pid in pids) {
+                val who = Shizu.exec("cat /proc/$pid/cmdline 2>/dev/null | tr '\\0' ' '; echo; cat /proc/$pid/status 2>/dev/null | grep -E '^(Name|Uid):' | tr '\\n' ' '", log = false).out.trim().replace('\n', ' ')
+                FloatLog.add("Pengirim force-stop pid $pid: " + if (who.isBlank()) "sudah tidak ada" else who.take(160))
             }
         } catch (_: Throwable) {}
     }
