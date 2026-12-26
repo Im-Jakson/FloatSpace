@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,7 +47,7 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         ScreenTitle("Bubble")
         GlassCard {
             Text(
-                "Bubble muncul saat jendela mengambang diminimalkan lewat tombol – di bar jendela. Ketuk bubble untuk membuka lagi. Seret bubble ke tombol × di bawah layar untuk menutup aplikasinya.",
+                "Muncul saat jendela diminimalkan.",
                 fontSize = 14.sp, lineHeight = 20.sp, color = Muted,
             )
         }
@@ -68,10 +69,32 @@ fun BubbleScreen(prefs: Prefs, diag: Diagnostics, onBack: () -> Unit, onGoSetup:
         }
         Spacer(Modifier.height(14.dp))
         GlassCard {
+            val names = listOf("Putih", "Hitam", "Biru", "Merah", "Hijau")
+            val dots = listOf(Color.White.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.4f), Color(0xFF2F80ED).copy(alpha = 0.5f), Color(0xFFE53935).copy(alpha = 0.5f), Color(0xFF2EAD5B).copy(alpha = 0.5f))
+            Row(Modifier.fillMaxWidth()) {
+                Text("Warna garis bubble", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(names[prefs.bubbleOutline.coerceIn(0, 4)], color = Muted, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                dots.forEachIndexed { i, c ->
+                    val sel = prefs.bubbleOutline == i
+                    Box(
+                        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Color(0xFF1C2430))
+                            .border(if (sel) 4.dp else 3.dp, c, androidx.compose.foundation.shape.CircleShape)
+                            .border(if (sel) 7.dp else 0.dp, if (sel) Accent.copy(alpha = 0.35f) else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                            .clickable { prefs.updateBubbleOutline(i) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Menempel ke tepi layar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Text("Bubble menepi otomatis setelah digeser", fontSize = 13.sp, color = Muted)
+                    Text("Menepi otomatis setelah digeser.", fontSize = 13.sp, color = Muted)
                 }
                 BubbleSwitch(prefs.snapToEdge) { prefs.updateSnapToEdge(it); refresh() }
             }

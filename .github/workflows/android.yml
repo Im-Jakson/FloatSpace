@@ -68,8 +68,6 @@ jobs:
           Cara pasang: unduh APK di bawah, izinkan pemasangan dari sumber ini, lalu buka aplikasinya. Versi ini memakai tanda tangan tetap, jadi update berikutnya bisa langsung menimpa tanpa hapus aplikasi. Kalau yang terpasang masih beta 0.3.0, hapus dulu satu kali.
 
           Butuh Shizuku aktif untuk jendela mengambang sungguhan. Ikuti langkah di Setelan lalu Setup, kemudian atur aplikasi di Setelan lalu Sidebar. Laporkan hasilnya lewat Issue (pilih Laporan beta) dan sebutkan merek, tipe HP, dan versi Android.
-
-          Created by: Jakson & Claude
           NOTES
           sed -i 's/^          //' notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then

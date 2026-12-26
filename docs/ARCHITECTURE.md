@@ -34,5 +34,3 @@ FloatSpace ditulis dari nol dengan Kotlin dan Jetpack Compose, memakai API resmi
 ## Referensi
 
 Mi-Freeform (GPL-3.0) dipakai hanya sebagai referensi cara kerja dari sisi pengguna. Tidak ada kode yang disalin; FloatSpace ditulis sendiri dan memakai Shizuku-API (Apache-2.0).
-
-Created by: Jakson & Claude

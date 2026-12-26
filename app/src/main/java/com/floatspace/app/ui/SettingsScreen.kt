@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,10 +20,8 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -45,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.floatspace.app.data.Diagnostics
 import com.floatspace.app.data.Prefs
 
-const val VERSION_LABEL = "0.4.0-beta.1"
+const val VERSION_LABEL = "0.9.8-beta.1"
 private const val GITHUB_URL = "https://github.com/Im-Jakson/FloatSpace"
 private const val SAWERIA_URL = "https://saweria.co/Anonimusy"
 
@@ -61,7 +60,8 @@ fun wallpaperName(key: String) = when (key) {
 fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var about by remember { mutableStateOf(false) }
-    val pending = listOf(diag.overlay, diag.notifications, diag.battery || prefs.batteryManual, diag.shizukuGranted, diag.freeform).count { !it }
+    var kbDialog by remember { mutableStateOf(false) }
+    val pending = listOf(diag.overlay, diag.notifications, diag.battery || prefs.batteryManual, diag.shizukuGranted, diag.accessibility).count { !it }
     val sizeNames = listOf("kecil", "sedang", "besar")
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
@@ -69,8 +69,6 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
     ) {
         ScreenTitle("Setelan")
         GlassCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 2.dp)) {
-            SettingRow(Color(0xFF2A74D8), Icons.Rounded.Image, "Wallpaper", wallpaperName(prefs.wallpaper)) { onNav(Screen.WALLPAPER) }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
                 Color(0xFFD98A1E), Icons.Rounded.Build, "Setup",
                 if (pending == 0) "Semua langkah selesai" else "$pending langkah belum selesai",
@@ -78,42 +76,40 @@ fun SettingsScreen(prefs: Prefs, diag: Diagnostics, onNav: (Screen) -> Unit) {
             ) { onNav(Screen.SETUP) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(
-                Color(0xFF3F8F5B), Icons.Rounded.Menu, "Sidebar",
-                (if (prefs.sidebarOn) "Aktif, " else "Mati, ") + prefs.sidebarApps.size + " aplikasi",
-            ) { onNav(Screen.SIDEBAR) }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(
                 Color(0xFF8A4FD1), Icons.Rounded.RadioButtonUnchecked, "Bubble",
                 (if (prefs.bubbleShape == "circle") "Bulat" else "Kotak") + ", ukuran " + sizeNames[prefs.bubbleSize],
             ) { onNav(Screen.BUBBLE) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Ukuran jendela awal", sizeNames[prefs.windowSize].replaceFirstChar { it.uppercase() }) {
-                prefs.updateWindowSize((prefs.windowSize + 1) % 3)
-            }
+            SettingRow(Color(0xFF3F7DD8), Icons.Rounded.Menu, "Sidebar", if (prefs.sidebarOn) "Aktif, " + prefs.sidebarApps.size + " aplikasi" else "Mati") { onNav(Screen.SIDEBAR) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(Color(0xFF3A8FD9), Icons.Rounded.Opacity, "Transparansi", listOf("Pekat", "Sedang", "Bening")[prefs.glass]) {
-                prefs.updateGlass((prefs.glass + 1) % 3)
-            }
+            SettingRow(Color(0xFF1F9D8A), Icons.Rounded.Layers, "Keyboard", if (prefs.keyboardInside) "Di dalam jendela" else "Di luar jendela") { kbDialog = true }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-            SettingRow(Color(0xFF5B6270), Icons.Rounded.Language, "Bahasa", "Indonesia", chevron = false) {}
+            SettingRow(Color(0xFF2A74D8), Icons.Rounded.Image, "Wallpaper", wallpaperName(prefs.wallpaper)) { onNav(Screen.WALLPAPER) }
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
             SettingRow(Color(0xFF5B6270), Icons.Rounded.Info, "Tentang FloatSpace", "Versi $VERSION_LABEL") { about = true }
         }
     }
+    if (kbDialog) {
+        FsDialog("Keyboard", onDismiss = { kbDialog = false }) {
+            Text("Tempat keyboard muncul saat mengetik di jendela mengambang.", fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(14.dp))
+            ChoiceCard("Di dalam jendela", "Keyboard tampil di dalam jendela.", prefs.keyboardInside) {
+                prefs.updateKeyboardInside(true); kbDialog = false
+            }
+            Spacer(Modifier.height(10.dp))
+            ChoiceCard("Di luar jendela", "Keyboard tampil di bawah layar, seperti biasa.", !prefs.keyboardInside) {
+                prefs.updateKeyboardInside(false); kbDialog = false
+            }
+        }
+    }
     if (about) {
-        AlertDialog(
-            onDismissRequest = { about = false },
-            title = { Text("FloatSpace $VERSION_LABEL") },
-            text = {
-                Column {
-                    Text("Versi beta untuk menguji jendela mengambang di berbagai HP. Hasil bisa beda tiap merek dan versi Android.")
-                    TextButton(onClick = { openLink(context, GITHUB_URL) }) { Text("GitHub: Im-Jakson/FloatSpace") }
-                    TextButton(onClick = { openLink(context, SAWERIA_URL) }) { Text("Traktir aku (Saweria)") }
-                    Text("Created by: Jakson & Claude", fontSize = 13.sp)
-                }
-            },
-            confirmButton = { TextButton(onClick = { about = false }) { Text("Tutup") } },
-        )
+        FsDialog("FloatSpace", onDismiss = { about = false }) {
+            Text("Versi $VERSION_LABEL", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Accent)
+            Spacer(Modifier.height(8.dp))
+            Text("Versi uji untuk jendela mengambang. Hasil bisa beda di tiap HP.", fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(14.dp))
+            ChoiceCard("Traktir aku", "Dukung lewat Saweria.", false) { openLink(context, SAWERIA_URL) }
+        }
     }
 }
 
