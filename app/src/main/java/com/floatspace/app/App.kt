@@ -33,11 +33,14 @@ import androidx.compose.ui.unit.dp
 import com.floatspace.app.data.LaunchableApp
 import com.floatspace.app.data.Prefs
 import com.floatspace.app.data.loadApps
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.floatspace.app.data.readDiagnostics
 import com.floatspace.app.launch.FloatLauncher
 import com.floatspace.app.data.Shizu
 import com.floatspace.app.overlay.FloatService
-import com.floatspace.app.ui.SidebarScreen
 import com.floatspace.app.ui.saveWallpaperCopy
 import com.floatspace.app.ui.Accent
 import com.floatspace.app.ui.AppBackground
@@ -58,8 +61,10 @@ fun FloatSpaceApp(resumeTick: Int) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
     val prefs = remember { Prefs(context) }
-    val apps = remember { loadApps(context) }
-    var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.SIDEBAR else Screen.HOME) }
+    val apps by produceState(initialValue = emptyList<com.floatspace.app.data.LaunchableApp>()) {
+        value = withContext(Dispatchers.Default) { loadApps(context) }
+    }
+    var screen by remember { mutableStateOf(if (activity.intent?.getStringExtra("open") == "sidebar") Screen.APPS else Screen.HOME) }
     var manualRefresh by remember { mutableIntStateOf(0) }
     val diag = remember(resumeTick, manualRefresh) { readDiagnostics(context) }
 
@@ -99,15 +104,15 @@ fun FloatSpaceApp(resumeTick: Int) {
             Box(Modifier.fillMaxSize()) {
                 AppBackground(prefs)
                 when (screen) {
-                    Screen.HOME -> HomeScreen(prefs, apps, diag, onGoSetup = { screen = Screen.SETUP }, onLaunch = { launchApp(it) })
+                    Screen.HOME -> HomeScreen(prefs, apps, diag, onGoSetup = { screen = Screen.SETUP }, onAddApps = { screen = Screen.APPS }, onLaunch = { launchApp(it) })
                     Screen.APPS -> AppsScreen(prefs, apps, onLaunch = { launchApp(it) })
                     Screen.SETTINGS -> SettingsScreen(prefs, diag, onNav = { screen = it })
                     Screen.WALLPAPER -> WallpaperScreen(prefs, onBack = { screen = Screen.SETTINGS }, onPickGallery = {
                         runCatching { picker.launch(Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)) }
                             .onFailure { Toast.makeText(context, "Tidak ada aplikasi galeri di HP ini.", Toast.LENGTH_LONG).show() }
                     })
+                    Screen.SIDEBAR -> com.floatspace.app.ui.SidebarScreen(prefs, apps, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP }, onLaunch = { launchApp(it) })
                     Screen.BUBBLE -> BubbleScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
-                    Screen.SIDEBAR -> SidebarScreen(prefs, apps, diag, onBack = { screen = Screen.SETTINGS }, onGoSetup = { screen = Screen.SETUP })
                     Screen.SETUP -> SetupScreen(prefs, diag, onBack = { screen = Screen.SETTINGS }, onRefresh = { manualRefresh++ })
                 }
                 TabBar(

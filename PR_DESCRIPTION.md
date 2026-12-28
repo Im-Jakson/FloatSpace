@@ -8,5 +8,3 @@
 - Workflow: build juga jalan di pull request, dan push ke main membuat pre-release APK otomatis
 
 Catatan: APK beta memakai kunci debug. Kunci rilis tetap menyusul sebelum rilis publik.
-
-Created by: Jakson & Claude

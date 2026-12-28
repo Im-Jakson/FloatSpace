@@ -19,5 +19,3 @@ Buat Issue baru dengan template **Laporan beta** dan isi:
 - Hasil di Setup, lalu Cek perangkat (bisa tangkap layar)
 - Aplikasi mana yang bisa dan tidak bisa jadi jendela kecil
 - Hal yang aneh atau error
-
-Created by: Jakson & Claude

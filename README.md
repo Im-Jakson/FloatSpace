@@ -58,5 +58,3 @@ docs/               dokumentasi
 ## Dokumentasi
 
 Lihat [docs/README.md](docs/README.md).
-
-Created by: Jakson & Claude

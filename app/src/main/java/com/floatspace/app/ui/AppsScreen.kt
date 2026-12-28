@@ -43,9 +43,9 @@ import com.floatspace.app.data.Prefs
 fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp) -> Unit) {
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
-    val matched = apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
+    val matched = remember(apps, search) { apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) } }
     val list = when (filter) {
-        1 -> matched.filter { it.packageName in prefs.favorites }
+        1 -> matched.filter { it.packageName in prefs.sidebarApps }
         2 -> prefs.recents.mapNotNull { p -> matched.firstOrNull { it.packageName == p } }
         else -> matched
     }
@@ -55,6 +55,12 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { ScreenTitle("Aplikasi") }
+        item {
+            Text(
+                "Ketuk untuk membuka. Bintang untuk sidebar.",
+                fontSize = 13.sp, color = Muted, modifier = Modifier.padding(start = 6.dp),
+            )
+        }
         item {
             OutlinedTextField(
                 value = search, onValueChange = { search = it },
@@ -72,7 +78,7 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Semua", "Favorit", "Terakhir").forEachIndexed { i, t ->
+                listOf("Semua", "Sidebar", "Terakhir").forEachIndexed { i, t ->
                     val on = filter == i
                     Box(
                         Modifier.clip(RoundedCornerShape(18.dp))
@@ -88,28 +94,28 @@ fun AppsScreen(prefs: Prefs, apps: List<LaunchableApp>, onLaunch: (LaunchableApp
                 GlassCard {
                     Text(
                         when (filter) {
-                            1 -> "Belum ada favorit. Ketuk bintang pada aplikasi."
-                            2 -> "Belum ada aplikasi yang dibuka lewat FloatSpace."
-                            else -> "Aplikasi tidak ditemukan."
+                            1 -> "Sidebar kosong."
+                            2 -> "Belum ada."
+                            else -> "Tidak ditemukan."
                         },
                         color = Muted, fontSize = 14.sp,
                     )
                 }
             }
         } else {
-            items(list, key = { it.packageName }) { app ->
-                val fav = app.packageName in prefs.favorites
+            items(list, key = { it.packageName }, contentType = { 0 }) { app ->
+                val fav = app.packageName in prefs.sidebarApps
                 Row(
                     Modifier.fillMaxWidth().glass(22.dp).clickable { onLaunch(app) }.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(app.icon, 42.dp)
+                    AppIcon(app.bitmap, 42.dp)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(app.label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
                     }
-                    IconButton(onClick = { prefs.toggleFavorite(app.packageName) }) {
+                    IconButton(onClick = { prefs.toggleSidebarApp(app.packageName) }) {
                         Icon(
-                            if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorit",
+                            if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Tambah ke sidebar",
                             tint = if (fav) Color(0xFFFFC46B) else Muted,
                         )
                     }

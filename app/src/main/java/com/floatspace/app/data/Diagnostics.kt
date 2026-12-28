@@ -20,6 +20,7 @@ data class Diagnostics(
     val shizukuInstalled: Boolean = false,
     val shizukuRunning: Boolean = false,
     val shizukuGranted: Boolean = false,
+    val accessibility: Boolean = false,
 )
 
 fun readDiagnostics(context: Context): Diagnostics {
@@ -43,5 +44,9 @@ fun readDiagnostics(context: Context): Diagnostics {
         shizukuInstalled = Shizu.installed(context),
         shizukuRunning = Shizu.running(),
         shizukuGranted = Shizu.granted(),
+        accessibility = runCatching {
+            (Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+                .split(':').any { it.startsWith(context.packageName + "/") }
+        }.getOrDefault(false),
     )
 }

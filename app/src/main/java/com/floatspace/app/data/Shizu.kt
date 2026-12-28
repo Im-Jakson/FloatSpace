@@ -6,7 +6,6 @@ import rikka.shizuku.Shizuku
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /** Catatan singkat perintah dan hasilnya, ditampilkan di Setup supaya mudah dilaporkan kalau ada masalah. */
 object FloatLog {
@@ -58,10 +57,14 @@ object Shizu {
             val out = StringBuilder()
             val reader = Thread { runCatching { process.inputStream.bufferedReader().forEachLine { out.appendLine(it) } } }
             reader.start()
-            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            val exit = intArrayOf(-3)
+            val waiter = Thread { exit[0] = runCatching { process.waitFor() }.getOrDefault(-1) }
+            waiter.start()
+            waiter.join(timeoutMs)
+            val finished = !waiter.isAlive
             if (!finished) runCatching { process.destroy() }
             reader.join(1500)
-            val code = if (finished) runCatching { process.exitValue() }.getOrDefault(-1) else -2
+            val code = if (finished) exit[0] else -2
             val text = out.toString()
             if (log) FloatLog.add("-> kode $code " + text.trim().take(300).replace('\n', ' '))
             ShellResult(code, text)

@@ -134,15 +134,11 @@ fun TabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun AppIcon(icon: Drawable, size: Dp, modifier: Modifier = Modifier) {
-    AndroidView(
-        factory = { ctx ->
-            ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageDrawable(icon.constantState?.newDrawable() ?: icon)
-            }
-        },
+fun AppIcon(bitmap: androidx.compose.ui.graphics.ImageBitmap, size: Dp, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Image(
+        bitmap = bitmap, contentDescription = null,
         modifier = modifier.size(size),
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
     )
 }
 
@@ -153,7 +149,7 @@ fun AppChip(app: LaunchableApp, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AppIcon(app.icon, 46.dp)
+        AppIcon(app.bitmap, 46.dp)
         Text(app.label, fontSize = 12.sp, color = Muted, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
