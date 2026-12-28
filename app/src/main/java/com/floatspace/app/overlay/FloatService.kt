@@ -411,7 +411,8 @@ class FloatService : Service() {
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
             Entry(pkg, label, icon)
         }
-        val maxH = (sc.y * p.dockLength.coerceIn(30, 95) / 100f).toInt()
+        // Ukuran dock sama di potret dan landscape: persen dihitung dari sisi panjang layar, dibatasi tinggi layar saat ini.
+        val maxH = minOf((max(sc.x, sc.y) * p.dockLength.coerceIn(30, 95) / 100f).toInt(), sc.y - dp(24))
         val cols = 1
         val circle = pref
         val total = entries.size + 1

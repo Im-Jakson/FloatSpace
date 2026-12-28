@@ -160,7 +160,14 @@ class ContainerWindow(
                 val (vw, vh) = vdSize(w, h)
                 st.setDefaultBufferSize(vw, vh)
                 val sf = Surface(st)
+                val old = surface
                 surface = sf
+                val d = vd
+                if (d != null) {
+                    // Gambar dibuat ulang oleh sistem (mis. setelah diminimalkan): sambungkan layar virtual ke permukaan baru.
+                    io.execute { ContainerEngine.setSurface(d, sf); runCatching { old?.release() } }
+                    return
+                }
                 startDisplay(sf, vw, vh)
             }
 
@@ -431,6 +438,23 @@ class ContainerWindow(
         r.animate().cancel()
         runCatching { wm.updateViewLayout(r, p) }
         popIn(r)
+        // Setelah dipulihkan dari minimal, paksa layar virtual menggambar ulang ke permukaan (kalau tidak, bisa hitam).
+        main.postDelayed({ refreshSurface() }, 250)
+        main.postDelayed({ refreshSurface() }, 900)
+    }
+
+    /** Sambungkan ulang permukaan ke layar virtual supaya isinya digambar ulang. */
+    fun refreshSurface() {
+        if (closed || offscreen) return
+        val d = vd ?: return
+        val sf = surface ?: return
+        io.execute {
+            if (closed || !sf.isValid) return@execute
+            ContainerEngine.setSurface(d, null)
+            Thread.sleep(60)
+            if (!closed && sf.isValid) ContainerEngine.setSurface(d, sf)
+        }
+        texture?.invalidate()
     }
 
     /**

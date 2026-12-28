@@ -1,5 +1,10 @@
 # Catatan perubahan
 
+## 0.9.9-beta.1
+- Jendela yang diminimalkan lalu dibuka tidak lagi hitam: permukaan gambar disambungkan ulang ke layar virtual setelah dipulihkan, dan juga kalau sistem membuat ulang permukaannya.
+- Dock sama besar di potret dan landscape (panjang dock dihitung dari sisi panjang layar, dibatasi tinggi layar saat itu).
+- Penyebab FloatSpace mati dari recents ternyata aplikasi Brevent (pid pengirim force-stop = brevent_server), bukan ColorOS.
+
 ## 0.9.8-beta.1
 - Log diagnostik: pid proses aplikasi dan pid server, kepentingan proses saat berhenti, dan identitas proses pengirim force-stop (dibaca dari /proc). Tanpa perubahan perilaku.
 
